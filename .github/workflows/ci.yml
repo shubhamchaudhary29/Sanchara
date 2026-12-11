@@ -1,22 +1,26 @@
 name: CI
 
-# Every PR into main must pass all three jobs before it can be merged
-# (enforced by branch protection on main).
+# Every PR must pass all three jobs before it can be merged into main
+# (enforced by branch protection on main). PRs are stacked, so CI runs on
+# PRs into any branch, not just main.
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   backend:
     name: backend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -63,6 +67,7 @@ jobs:
   frontend:
     name: frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Check for a frontend
@@ -95,12 +100,13 @@ jobs:
       - name: Tests
         if: steps.detect.outputs.present == 'true'
         working-directory: frontend
-        run: npm test -- --run
+        run: npm test
 
   pr-rules:
     name: pr-rules
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,6 +131,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+        # Merge commits (e.g. GitHub's "Update branch") are skipped.
         run: |
           bad=0
           while IFS= read -r subject; do
