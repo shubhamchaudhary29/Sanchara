@@ -76,3 +76,8 @@ class EventService:
             now=self.now(), filters=filters, limit=limit, offset=offset
         )
         return events, total, limit
+
+    def add_seats(self, event_id: uuid.UUID, seats: int) -> Event:
+        if not self.events.add_seats(event_id, seats):
+            raise NotFoundError("Event not found.")
+        return self.get(event_id)
