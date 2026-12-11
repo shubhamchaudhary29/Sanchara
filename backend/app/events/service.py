@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from app.core.errors import DomainValidationError, NotFoundError
 from app.events.models import Event
 from app.events.repository import EventStore
-from app.events.schemas import EventCreate, EventUpdate
+from app.events.schemas import EventCreate, EventFilters, EventUpdate
 
 MAX_PAGE_SIZE = 100
 
@@ -56,3 +56,23 @@ class EventService:
         for field, value in changes.items():
             setattr(event, field, value)
         return self.events.save(event)
+
+    def search(
+        self, filters: EventFilters, *, limit: int, offset: int
+    ) -> tuple[list[Event], int, int]:
+        problems = []
+        if filters.date_from and filters.date_to and filters.date_from > filters.date_to:
+            problems.append({"field": "from", "message": "Must be on or before 'to'."})
+        if (
+            filters.min_price is not None
+            and filters.max_price is not None
+            and filters.min_price > filters.max_price
+        ):
+            problems.append({"field": "min_price", "message": "Must not exceed max_price."})
+        if problems:
+            raise DomainValidationError("The search filters are invalid.", details=problems)
+        limit = min(limit, MAX_PAGE_SIZE)
+        events, total = self.events.search(
+            now=self.now(), filters=filters, limit=limit, offset=offset
+        )
+        return events, total, limit

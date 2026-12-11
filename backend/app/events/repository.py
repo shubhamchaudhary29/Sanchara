@@ -1,8 +1,9 @@
 """All SQL for events."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
@@ -10,12 +11,18 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError
 from app.events.models import Event
+from app.events.schemas import EventFilters
+
+IST = ZoneInfo("Asia/Kolkata")
 
 
 class EventStore(Protocol):
     def add(self, event: Event) -> Event: ...
     def get_active(self, event_id: uuid.UUID) -> Event | None: ...
     def save(self, event: Event) -> Event: ...
+    def search(
+        self, *, now: datetime, filters: EventFilters, limit: int, offset: int
+    ) -> tuple[list[Event], int]: ...
     def list_upcoming(
         self, *, now: datetime, limit: int, offset: int
     ) -> tuple[list[Event], int]: ...
@@ -67,3 +74,31 @@ class EventRepository:
             raise _code_taken() from exc
         self.session.refresh(event)
         return event
+
+    def search(
+        self, *, now: datetime, filters: EventFilters, limit: int, offset: int
+    ) -> tuple[list[Event], int]:
+        query = self._upcoming(now)
+        if filters.q:
+            query = query.where(Event.name.ilike(f"%{_escape_like(filters.q)}%", escape="\\"))
+        if filters.venue:
+            query = query.where(Event.venue.ilike(f"%{_escape_like(filters.venue)}%", escape="\\"))
+        if filters.category:
+            query = query.where(Event.category == filters.category)
+        if filters.date_from:
+            start = datetime.combine(filters.date_from, datetime.min.time(), tzinfo=IST)
+            query = query.where(Event.starts_at >= start)
+        if filters.date_to:
+            # Inclusive of the whole "to" day in IST.
+            end = datetime.combine(filters.date_to, datetime.min.time(), tzinfo=IST)
+            query = query.where(Event.starts_at < end + timedelta(days=1))
+        if filters.min_price is not None:
+            query = query.where(Event.ticket_price >= filters.min_price)
+        if filters.max_price is not None:
+            query = query.where(Event.ticket_price <= filters.max_price)
+        return self._page(query, limit=limit, offset=offset)
+
+
+def _escape_like(text: str) -> str:
+    """Treat %, _ and \\ in user input as literal characters, not wildcards."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
