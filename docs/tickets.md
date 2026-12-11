@@ -1,7 +1,7 @@
 # Tickets
 
 Work them strictly in this order. Each branch is created from the previous ticket's branch (a stack),
-so every PR's base is the previous ticket's branch. When a PR is merged, GitHub retargets the next one to `main`.
+so every PR's base is the previous ticket's branch (TB-2 starts from `main`, since TB-1 is merged). When a PR is merged, GitHub retargets the next one to `main`.
 
 Jira: https://shubhammchaudharyyy.atlassian.net/browse/KAN-m, where m = n + 10.
 
@@ -20,7 +20,7 @@ FastAPI app factory, Docker Compose with Postgres 16, settings from env vars (`D
 ## TB-2 · KAN-12 · One error format and exception handlers
 
 - Branch: `feat/TB-2-one-error-format-and`
-- PR base: `chore/TB-1-project-setup-fastapi-compose`
+- PR base: `main`
 - Category: Setup · Priority: Must · Sprint 1
 
 Map domain errors (not found, conflict, forbidden, rule broken) to status codes in one place. Reshape 422s to the same format.
