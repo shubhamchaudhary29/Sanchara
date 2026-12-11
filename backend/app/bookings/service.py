@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from app.bookings.models import Booking
-from app.bookings.repository import BookingStore
+from app.bookings.repository import BookingStore, DuplicateIdempotencyKey
 from app.core.errors import ConflictError, NotFoundError
 from app.events.repository import EventStore
 
@@ -25,21 +25,41 @@ class BookingService:
         self.bookings = bookings
         self.now = now
 
-    def book(self, *, user_id: uuid.UUID, event_id: uuid.UUID, tickets: int) -> Booking:
+    def book(
+        self,
+        *,
+        user_id: uuid.UUID,
+        event_id: uuid.UUID,
+        tickets: int,
+        idempotency_key: str | None = None,
+    ) -> tuple[Booking, bool]:
+        """Book tickets. Returns (booking, created); created is False for an idempotent repeat."""
+        if idempotency_key:
+            existing = self.bookings.get_by_key(user_id, idempotency_key)
+            if existing is not None:
+                return existing, False
         now = self.now()
-        price = self.events.reserve_seats(event_id, tickets, now=now)
-        if price is None:
-            raise self._why_refused(event_id, tickets, now)
-        return self.bookings.add(
-            Booking(
-                user_id=user_id,
-                event_id=event_id,
-                tickets=tickets,
-                unit_price=price,
-                total_price=price * tickets,
-                status="confirmed",
-            )
-        )
+        try:
+            with self.bookings.savepoint():
+                price = self.events.reserve_seats(event_id, tickets, now=now)
+                if price is None:
+                    raise self._why_refused(event_id, tickets, now)
+                booking = self.bookings.add(
+                    Booking(
+                        user_id=user_id,
+                        event_id=event_id,
+                        tickets=tickets,
+                        unit_price=price,
+                        total_price=price * tickets,
+                        status="confirmed",
+                        idempotency_key=idempotency_key,
+                    )
+                )
+        except DuplicateIdempotencyKey:
+            # A parallel request with the same key won. The savepoint rolled back our seat
+            # reservation, so return the winner's booking instead.
+            return self.bookings.get_by_key(user_id, idempotency_key), False
+        return booking, True
 
     def _why_refused(self, event_id: uuid.UUID, tickets: int, now: datetime) -> Exception:
         """The atomic reservation took nothing; work out which rule stopped it."""
