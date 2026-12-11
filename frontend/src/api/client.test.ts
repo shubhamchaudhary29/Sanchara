@@ -37,7 +37,7 @@ describe('api client', () => {
     })
     const api = createApiClient(config())
 
-    const error = await api.request('/api/x').catch((e) => e)
+    const error = (await api.request('/api/x').catch((e) => e)) as ApiError
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error.status).toBe(409)
@@ -59,7 +59,7 @@ describe('api client', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     const api = createApiClient(config())
 
-    const error = await api.request('/api/events').catch((e) => e)
+    const error = (await api.request('/api/events').catch((e) => e)) as ApiError
 
     expect(error.code).toBe('NETWORK_ERROR')
     expect(error.message).toMatch(/can't reach the server/i)

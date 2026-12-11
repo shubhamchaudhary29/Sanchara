@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/sanchara"
     jwt_secret: str = Field(alias="JWT_SECRET")
     jwt_ttl_minutes: int = 60
+    # Comma-separated list of browser origins allowed to call the API.
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
 @lru_cache
