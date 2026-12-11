@@ -1,0 +1,22 @@
+.PHONY: db install test lint format run migrate
+
+db:
+	docker compose up -d --wait db
+
+install:
+	cd backend && python -m pip install -e ".[dev]"
+
+test:
+	cd backend && python -m pytest
+
+lint:
+	cd backend && ruff check . && ruff format --check .
+
+format:
+	cd backend && ruff check --fix . && ruff format .
+
+migrate:
+	cd backend && alembic upgrade head
+
+run:
+	cd backend && uvicorn app.main:app --reload

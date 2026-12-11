@@ -1,0 +1,136 @@
+name: CI
+
+# Every PR into main must pass all three jobs before it can be merged
+# (enforced by branch protection on main).
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sanchara_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/sanchara_test
+      JWT_SECRET: ci-secret-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Format
+        run: ruff format --check .
+      - name: Migrations apply, roll back and re-apply cleanly
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/sanchara_test
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+      - name: Tests with coverage
+        run: pytest --cov --cov-report=term-missing
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for a frontend
+        id: detect
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No frontend yet (added in TB-20). Nothing to check."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: npm ci
+      - name: Lint
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: npm run lint
+      - name: Type check and build
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: npm run build
+      - name: Tests
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: npm test -- --run
+
+  pr-rules:
+    name: pr-rules
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 'PR title is "KAN-m [TB-n] <title>"'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! printf '%s' "$TITLE" | grep -Eq '^KAN-[0-9]+ \[TB-[0-9]+\] .+'; then
+            echo "::error::PR title must look like: KAN-24 [TB-14] Atomic seat reservation"
+            exit 1
+          fi
+      - name: PR description links the Jira issue
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if ! printf '%s' "$BODY" | grep -Eq 'https://shubhammchaudharyyy\.atlassian\.net/browse/KAN-[0-9]+'; then
+            echo "::error::PR description must link the Jira issue (https://shubhammchaudharyyy.atlassian.net/browse/KAN-m)"
+            exit 1
+          fi
+      - name: 'Every commit follows "<type>(TB-n): summary"'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          bad=0
+          while IFS= read -r subject; do
+            if ! printf '%s' "$subject" | grep -Eq '^(test|feat|refactor|fix|chore|docs)\(TB-[0-9]+\): .+'; then
+              echo "::error::Commit message doesn't follow the convention: $subject"
+              bad=1
+            fi
+          done < <(git log --no-merges --format=%s "$BASE..$HEAD")
+          exit $bad

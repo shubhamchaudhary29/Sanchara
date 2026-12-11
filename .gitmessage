@@ -1,0 +1,10 @@
+
+# <type>(TB-n): <short summary in the imperative>
+#
+# Types: test | feat | refactor | fix | chore | docs
+# Body: what and why in one or two lines, and how AI helped if it did.
+#
+# Keep the trailer below on every AI-assisted commit (two blank lines above it):
+
+
+Co-authored-by: Claude <noreply@anthropic.com>
