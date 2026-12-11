@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.auth.dependencies import AdminUser, CurrentUser
 from app.core.db import DbSession
@@ -86,3 +86,9 @@ def update_event(event_id: uuid.UUID, body: EventUpdate, db: DbSession, _: Admin
 @router.post("/{event_id}/add-seats", response_model=EventOut)
 def add_seats(event_id: uuid.UUID, body: AddSeatsRequest, db: DbSession, _: AdminUser) -> EventOut:
     return EventOut.model_validate(_service(db).add_seats(event_id, body.seats))
+
+
+@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_event(event_id: uuid.UUID, db: DbSession, _: AdminUser) -> Response:
+    _service(db).delete(event_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

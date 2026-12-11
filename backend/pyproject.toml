@@ -51,6 +51,6 @@ known-first-party = ["app", "tests"]
 source = ["app"]
 
 [tool.coverage.report]
-# CI fails if coverage drops below this. Raise it as business logic lands.
-fail_under = 80
+# CI fails if coverage drops below this.
+fail_under = 90
 show_missing = true
