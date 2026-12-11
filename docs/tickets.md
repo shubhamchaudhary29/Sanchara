@@ -1,7 +1,7 @@
 # Tickets
 
-Work them strictly in this order. Each branch is created from the previous ticket's branch (a stack),
-so every PR's base is the previous ticket's branch (TB-2 starts from `main`, since TB-1 is merged). When a PR is merged, GitHub retargets the next one to `main`.
+Work them strictly in this order. Each ticket branches from an up-to-date `main`, and its PR is merged
+(with a merge commit) once CI is green, before the next ticket starts.
 
 Jira: https://shubhammchaudharyyy.atlassian.net/browse/KAN-m, where m = n + 10.
 
@@ -31,7 +31,7 @@ Map domain errors (not found, conflict, forbidden, rule broken) to status codes 
 ## TB-3 · KAN-13 · User model and admin seed command
 
 - Branch: `feat/TB-3-user-model-and-admin`
-- PR base: `feat/TB-2-one-error-format-and`
+- PR base: `main`
 - Category: Auth · Priority: Must · Sprint 1
 
 `users` table and bcrypt hashing. `python -m app.seed_admin` creates the admin from env vars.
@@ -43,7 +43,7 @@ Map domain errors (not found, conflict, forbidden, rule broken) to status codes 
 ## TB-4 · KAN-14 · Register
 
 - Branch: `feat/TB-4-register`
-- PR base: `feat/TB-3-user-model-and-admin`
+- PR base: `main`
 - Category: Auth · Priority: Must · Sprint 1
 
 - [ ] Test: 201 returns the user without the hash
@@ -53,7 +53,7 @@ Map domain errors (not found, conflict, forbidden, rule broken) to status codes 
 ## TB-5 · KAN-15 · Login with JWT
 
 - Branch: `feat/TB-5-login-with-jwt`
-- PR base: `feat/TB-4-register`
+- PR base: `main`
 - Category: Auth · Priority: Must · Sprint 1
 
 - [ ] Test: valid login returns a token
@@ -62,7 +62,7 @@ Map domain errors (not found, conflict, forbidden, rule broken) to status codes 
 ## TB-6 · KAN-16 · Auth guards: logged in and admin
 
 - Branch: `feat/TB-6-auth-guards-logged-in`
-- PR base: `feat/TB-5-login-with-jwt`
+- PR base: `main`
 - Category: Auth · Priority: Must · Sprint 1
 
 - [ ] Test: a missing, expired or tampered token gives 401
@@ -71,7 +71,7 @@ Map domain errors (not found, conflict, forbidden, rule broken) to status codes 
 ## TB-7 · KAN-17 · Event model with database constraints
 
 - Branch: `feat/TB-7-event-model-with-database`
-- PR base: `feat/TB-6-auth-guards-logged-in`
+- PR base: `main`
 - Category: Events · Priority: Must · Sprint 1
 
 `events` table with CHECK constraints, a unique code, `deleted_at`, and indexes on `starts_at` and `category`.
@@ -82,7 +82,7 @@ Map domain errors (not found, conflict, forbidden, rule broken) to status codes 
 ## TB-8 · KAN-18 · Create event
 
 - Branch: `feat/TB-8-create-event`
-- PR base: `feat/TB-7-event-model-with-database`
+- PR base: `main`
 - Category: Events · Priority: Must · Sprint 1
 
 - [ ] Test: an admin creates an event
@@ -93,7 +93,7 @@ Map domain errors (not found, conflict, forbidden, rule broken) to status codes 
 ## TB-9 · KAN-19 · List upcoming events
 
 - Branch: `feat/TB-9-list-upcoming-events`
-- PR base: `feat/TB-8-create-event`
+- PR base: `main`
 - Category: Events · Priority: Must · Sprint 1
 
 Soonest first; limit defaults to 20, max 100.
@@ -106,7 +106,7 @@ Soonest first; limit defaults to 20, max 100.
 ## TB-10 · KAN-20 · Update event
 
 - Branch: `feat/TB-10-update-event`
-- PR base: `feat/TB-9-list-upcoming-events`
+- PR base: `main`
 - Category: Events · Priority: Must · Sprint 1
 
 - [ ] Test: an admin updates the details
@@ -117,7 +117,7 @@ Soonest first; limit defaults to 20, max 100.
 ## TB-11 · KAN-21 · Search events
 
 - Branch: `feat/TB-11-search-events`
-- PR base: `feat/TB-10-update-event`
+- PR base: `main`
 - Category: Events · Priority: Must · Sprint 2
 
 - [ ] Tests: one for each filter (name, venue, category, dates, price), and one with filters combined
@@ -126,7 +126,7 @@ Soonest first; limit defaults to 20, max 100.
 ## TB-12 · KAN-22 · Booking model with price snapshot
 
 - Branch: `feat/TB-12-booking-model-with-price`
-- PR base: `feat/TB-11-search-events`
+- PR base: `main`
 - Category: Booking · Priority: Must · Sprint 2
 
 `bookings` table with a unit price snapshot, status, and `UNIQUE(user_id, idempotency_key)`.
@@ -136,7 +136,7 @@ Soonest first; limit defaults to 20, max 100.
 ## TB-13 · KAN-23 · Book tickets: rules and validation
 
 - Branch: `feat/TB-13-book-tickets-rules-and`
-- PR base: `feat/TB-12-booking-model-with-price`
+- PR base: `main`
 - Category: Booking · Priority: Must · Sprint 2
 
 StrictInt ticket count. Written the simple way first, so TB-14's race test fails against it.
@@ -149,7 +149,7 @@ StrictInt ticket count. Written the simple way first, so TB-14's race test fails
 ## TB-14 · KAN-24 · Atomic seat reservation and concurrency test
 
 - Branch: `feat/TB-14-atomic-seat-reservation-and`
-- PR base: `feat/TB-13-book-tickets-rules-and`
+- PR base: `main`
 - Category: Booking · Priority: Must · Sprint 2
 
 Replace TB-13's read-check-write with the single conditional UPDATE.
@@ -159,7 +159,7 @@ Replace TB-13's read-check-write with the single conditional UPDATE.
 ## TB-15 · KAN-25 · Optional Idempotency-Key
 
 - Branch: `feat/TB-15-optional-idempotency-key`
-- PR base: `feat/TB-14-atomic-seat-reservation-and`
+- PR base: `main`
 - Category: Booking · Priority: Should · Sprint 2
 
 - [ ] Test: a repeat with the same key returns the same booking, and seats drop only once
@@ -169,7 +169,7 @@ Replace TB-13's read-check-write with the single conditional UPDATE.
 ## TB-16 · KAN-26 · Add seats
 
 - Branch: `feat/TB-16-add-seats`
-- PR base: `feat/TB-15-optional-idempotency-key`
+- PR base: `main`
 - Category: Booking · Priority: Must · Sprint 2
 
 - [ ] Test: an admin adds seats with an atomic increment
@@ -179,7 +179,7 @@ Replace TB-13's read-check-write with the single conditional UPDATE.
 ## TB-17 · KAN-27 · My bookings
 
 - Branch: `feat/TB-17-my-bookings`
-- PR base: `feat/TB-16-add-seats`
+- PR base: `main`
 - Category: Booking · Priority: Must · Sprint 2
 
 - [ ] Test: only your own bookings, newest first
@@ -188,7 +188,7 @@ Replace TB-13's read-check-write with the single conditional UPDATE.
 ## TB-18 · KAN-28 · Cancel booking
 
 - Branch: `feat/TB-18-cancel-booking`
-- PR base: `feat/TB-17-my-bookings`
+- PR base: `main`
 - Category: Booking · Priority: Must · Sprint 2
 
 - [ ] Test: the owner cancels, and the seats come back
@@ -200,7 +200,7 @@ Replace TB-13's read-check-write with the single conditional UPDATE.
 ## TB-19 · KAN-29 · Delete event (soft delete)
 
 - Branch: `feat/TB-19-delete-event-soft-delete`
-- PR base: `feat/TB-18-cancel-booking`
+- PR base: `main`
 - Category: Events · Priority: Must · Sprint 2
 
 - [ ] Test: soft delete hides the event from lists
@@ -210,7 +210,7 @@ Replace TB-13's read-check-write with the single conditional UPDATE.
 ## TB-20 · KAN-30 · Frontend setup, API client, login and register
 
 - Branch: `feat/TB-20-frontend-setup-api-client`
-- PR base: `feat/TB-19-delete-event-soft-delete`
+- PR base: `main`
 - Category: Frontend · Priority: Must · Sprint 2
 
 Vite, React, TypeScript, Tailwind, router, auth context, and one API client that reads the error format and logs out on 401.
@@ -223,7 +223,7 @@ Vite, React, TypeScript, Tailwind, router, auth context, and one API client that
 ## TB-21 · KAN-31 · Events page with search and filters
 
 - Branch: `feat/TB-21-events-page-with-search`
-- PR base: `feat/TB-20-frontend-setup-api-client`
+- PR base: `main`
 - Category: Frontend · Priority: Must · Sprint 2
 
 Event cards, search with a 300 ms debounce, filters kept in the URL, loading, empty and error states.
@@ -233,7 +233,7 @@ Event cards, search with a 300 ms debounce, filters kept in the URL, loading, em
 ## TB-22 · KAN-32 · Booking dialog and My Bookings
 
 - Branch: `feat/TB-22-booking-dialog-and-my`
-- PR base: `feat/TB-21-events-page-with-search`
+- PR base: `main`
 - Category: Frontend · Priority: Must · Sprint 2
 
 Ticket stepper with a live total. Book is disabled while the request is in flight and when `can_book` is false.
@@ -244,7 +244,7 @@ Ticket stepper with a live total. Book is disabled while the request is in fligh
 ## TB-23 · KAN-33 · Admin panel
 
 - Branch: `feat/TB-23-admin-panel`
-- PR base: `feat/TB-22-booking-dialog-and-my`
+- PR base: `main`
 - Category: Frontend · Priority: Must · Sprint 2
 
 Event table, one form for create and edit, delete with a confirm step (shows the 409 message when bookings exist), and add seats.
@@ -252,7 +252,7 @@ Event table, one form for create and edit, delete with a confirm step (shows the
 ## TB-24 · KAN-34 · README, screenshots, test report, My AI Usage, prompts
 
 - Branch: `docs/TB-24-readme-screenshots-test-report`
-- PR base: `feat/TB-23-admin-panel`
+- PR base: `main`
 - Category: Docs · Priority: Must · Sprint 3
 
 - [ ] Setup steps for the backend and frontend
