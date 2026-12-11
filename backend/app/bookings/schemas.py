@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, computed_field
 
 
 class BookRequest(BaseModel):
@@ -22,3 +22,30 @@ class BookingOut(BaseModel):
     status: str
     booked_at: datetime
     cancelled_at: datetime | None = None
+
+
+class BookingEventSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    name: str
+    venue: str
+    category: str
+    starts_at: datetime
+
+
+class MyBookingOut(BookingOut):
+    event: BookingEventSummary
+
+    @computed_field
+    @property
+    def can_cancel(self) -> bool:
+        return self.status == "confirmed" and self.event.starts_at > datetime.now(UTC)
+
+
+class MyBookingPage(BaseModel):
+    items: list[MyBookingOut]
+    total: int
+    limit: int
+    offset: int
