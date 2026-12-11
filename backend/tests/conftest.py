@@ -83,3 +83,51 @@ def client(db_session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db_session
     with TestClient(app) as test_client:
         yield test_client
+
+
+def _create_user(db_session: Session, role: str) -> tuple[object, dict[str, str]]:
+    import uuid
+
+    from app.auth.repository import UserRepository
+    from app.core.tokens import create_access_token
+
+    user = UserRepository(db_session).create(
+        name=f"{role.title()} User",
+        email=f"{role}-{uuid.uuid4().hex[:8]}@example.com",
+        password_hash="not-used-in-these-tests",
+        role=role,
+    )
+    return user, {"Authorization": f"Bearer {create_access_token(user.id, user.role)}"}
+
+
+@pytest.fixture
+def make_user(db_session: Session):
+    """make_user(role="user") -> (user, auth headers)."""
+    return lambda role="user": _create_user(db_session, role)
+
+
+@pytest.fixture
+def admin_headers(make_user) -> dict[str, str]:
+    return make_user("admin")[1]
+
+
+@pytest.fixture
+def user_headers(make_user) -> dict[str, str]:
+    return make_user("user")[1]
+
+
+def event_payload(**overrides) -> dict:
+    """A valid create-event body, one week from now."""
+    from datetime import UTC, datetime, timedelta
+
+    body = {
+        "code": "CP-DEL-2026",
+        "name": "Coldplay Live",
+        "venue": "JLN Stadium, Delhi",
+        "category": "concert",
+        "starts_at": (datetime.now(UTC) + timedelta(days=7)).isoformat(),
+        "ticket_price": "2500.00",
+        "seats_available": 500,
+    }
+    body.update(overrides)
+    return body
