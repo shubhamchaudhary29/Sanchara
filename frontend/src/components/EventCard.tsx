@@ -43,9 +43,12 @@ export default function EventCard({ event, action }: { event: Event; action?: Re
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="text-ink-soft">{formatDateTime(event.starts_at)}</span>
-          <span className={`font-semibold ${soldOut ? 'text-rose' : low ? 'text-saffron-dark' : 'text-mint'}`}>
-            {seatsLabel(event.seats_available)}
-          </span>
+          {/* When a Book button is shown it already says "Sold out", so don't repeat it. */}
+          {!(soldOut && action) && (
+            <span className={`font-semibold ${soldOut ? 'text-rose' : low ? 'text-saffron-dark' : 'text-mint'}`}>
+              {seatsLabel(event.seats_available)}
+            </span>
+          )}
         </div>
         {action && <div className="pt-1">{action}</div>}
       </div>

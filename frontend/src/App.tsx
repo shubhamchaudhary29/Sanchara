@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import { AdminRoute, ProtectedRoute } from './components/ProtectedRoute'
 import EventsPage from './pages/EventsPage'
 import LoginPage from './pages/LoginPage'
+import MyBookingsPage from './pages/MyBookingsPage'
 import RegisterPage from './pages/RegisterPage'
 
 function ComingSoon({ title }: { title: string }) {
@@ -17,7 +18,7 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<EventsPage />} />
-          <Route path="/bookings" element={<ComingSoon title="My bookings" />} />
+          <Route path="/bookings" element={<MyBookingsPage />} />
         </Route>
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<ComingSoon title="Admin" />} />
