@@ -101,7 +101,7 @@ Every commit where AI wrote or changed code carries the `Co-authored-by` trailer
 - One API client in `frontend/src/api/` that attaches the token, parses the error envelope and logs out on 401.
 - API base URL from `VITE_API_URL` (default `http://localhost:8000`).
 - Show `can_book` / `can_cancel` from the server; never decide by the browser clock.
-- `package.json` scripts must be exactly: `lint` (eslint), `build` (`tsc -b && vite build`), `test` (`vitest run`).
+- `package.json` scripts must be exactly: `lint` (oxlint), `build` (`tsc -b && vite build`), `test` (`vitest run`).
   CI runs `npm ci`, `npm run lint`, `npm run build`, `npm test`. Commit `package-lock.json`.
 - Use TDD for components with logic (button states, error messages, redirects), with React Testing Library.
 
