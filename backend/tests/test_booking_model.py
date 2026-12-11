@@ -4,10 +4,11 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from app.bookings.models import Booking
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+from app.bookings.models import Booking
 
 
 def add_booking(db: Session, user, event, *, tickets=2, key=None, status="confirmed") -> Booking:
