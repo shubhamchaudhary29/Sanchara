@@ -1,0 +1,38 @@
+const rupees = (fractionDigits: number) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: 2,
+  })
+
+/** "2500.00" -> "₹2,500", "125000.50" -> "₹1,25,000.50" */
+export function formatPrice(amount: string | number): string {
+  const value = Number(amount)
+  return rupees(Number.isInteger(value) ? 0 : 2).format(value)
+}
+
+/** In the viewer's own time zone, e.g. "Thu, 28 Jan 2027, 7:00 pm". */
+export function formatDateTime(iso: string): string {
+  return new Intl.DateTimeFormat('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso))
+}
+
+export function seatsLabel(seats: number): string {
+  if (seats === 0) return 'Sold out'
+  if (seats < 10) return `Only ${seats} ${seats === 1 ? 'seat' : 'seats'} left`
+  return `${seats} seats left`
+}
+
+export const categoryLabel: Record<string, string> = {
+  concert: 'Concert',
+  conference: 'Conference',
+  sports: 'Sports',
+  theatre: 'Theatre',
+}
