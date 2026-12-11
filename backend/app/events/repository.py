@@ -1,5 +1,6 @@
 """All SQL for events."""
 
+import uuid
 from datetime import datetime
 from typing import Protocol
 
@@ -13,6 +14,8 @@ from app.events.models import Event
 
 class EventStore(Protocol):
     def add(self, event: Event) -> Event: ...
+    def get_active(self, event_id: uuid.UUID) -> Event | None: ...
+    def save(self, event: Event) -> Event: ...
     def list_upcoming(
         self, *, now: datetime, limit: int, offset: int
     ) -> tuple[list[Event], int]: ...
@@ -49,3 +52,18 @@ class EventRepository:
 
     def list_upcoming(self, *, now: datetime, limit: int, offset: int) -> tuple[list[Event], int]:
         return self._page(self._upcoming(now), limit=limit, offset=offset)
+
+    def get_active(self, event_id: uuid.UUID) -> Event | None:
+        """An event that hasn't been soft-deleted."""
+        return self.session.scalar(
+            select(Event).where(Event.id == event_id, Event.deleted_at.is_(None))
+        )
+
+    def save(self, event: Event) -> Event:
+        try:
+            with self.session.begin_nested():
+                self.session.flush()
+        except IntegrityError as exc:
+            raise _code_taken() from exc
+        self.session.refresh(event)
+        return event

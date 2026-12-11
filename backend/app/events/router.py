@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
@@ -5,7 +6,7 @@ from fastapi import APIRouter, Query, status
 from app.auth.dependencies import AdminUser, CurrentUser
 from app.core.db import DbSession
 from app.events.repository import EventRepository
-from app.events.schemas import EventCreate, EventOut, EventPage
+from app.events.schemas import EventCreate, EventOut, EventPage, EventUpdate
 from app.events.service import EventService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
@@ -33,3 +34,8 @@ def list_events(db: DbSession, _: CurrentUser, limit: Limit = 20, offset: Offset
         limit=applied_limit,
         offset=offset,
     )
+
+
+@router.put("/{event_id}", response_model=EventOut)
+def update_event(event_id: uuid.UUID, body: EventUpdate, db: DbSession, _: AdminUser) -> EventOut:
+    return EventOut.model_validate(_service(db).update(event_id, body))

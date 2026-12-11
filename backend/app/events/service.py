@@ -1,12 +1,13 @@
 """Business rules for events. No FastAPI or SQL in here."""
 
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from app.core.errors import DomainValidationError
+from app.core.errors import DomainValidationError, NotFoundError
 from app.events.models import Event
 from app.events.repository import EventStore
-from app.events.schemas import EventCreate
+from app.events.schemas import EventCreate, EventUpdate
 
 MAX_PAGE_SIZE = 100
 
@@ -38,3 +39,20 @@ class EventService:
         limit = min(limit, MAX_PAGE_SIZE)
         events, total = self.events.list_upcoming(now=self.now(), limit=limit, offset=offset)
         return events, total, limit
+
+    def get(self, event_id: uuid.UUID) -> Event:
+        event = self.events.get_active(event_id)
+        if event is None:
+            raise NotFoundError("Event not found.")
+        return event
+
+    def update(self, event_id: uuid.UUID, data: EventUpdate) -> Event:
+        event = self.get(event_id)
+        changes = data.model_dump(exclude_unset=True, exclude_none=True)
+        if "starts_at" in changes:
+            self._require_future(changes["starts_at"])
+        if "code" in changes:
+            changes["code"] = changes["code"].strip()
+        for field, value in changes.items():
+            setattr(event, field, value)
+        return self.events.save(event)
