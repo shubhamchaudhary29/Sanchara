@@ -1,5 +1,6 @@
 import uuid
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -56,3 +57,16 @@ class EventPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+@dataclass(frozen=True)
+class EventFilters:
+    """Search filters. Every field is optional; the ones that are set are combined with AND."""
+
+    q: str | None = None
+    venue: str | None = None
+    category: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    min_price: Decimal | None = None
+    max_price: Decimal | None = None

@@ -1,4 +1,6 @@
 import uuid
+from datetime import date
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
@@ -6,7 +8,14 @@ from fastapi import APIRouter, Query, status
 from app.auth.dependencies import AdminUser, CurrentUser
 from app.core.db import DbSession
 from app.events.repository import EventRepository
-from app.events.schemas import EventCreate, EventOut, EventPage, EventUpdate
+from app.events.schemas import (
+    Category,
+    EventCreate,
+    EventFilters,
+    EventOut,
+    EventPage,
+    EventUpdate,
+)
 from app.events.service import EventService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
@@ -28,6 +37,38 @@ Offset = Annotated[int, Query(ge=0)]
 @router.get("", response_model=EventPage)
 def list_events(db: DbSession, _: CurrentUser, limit: Limit = 20, offset: Offset = 0) -> EventPage:
     events, total, applied_limit = _service(db).list_upcoming(limit=limit, offset=offset)
+    return EventPage(
+        items=[EventOut.model_validate(e) for e in events],
+        total=total,
+        limit=applied_limit,
+        offset=offset,
+    )
+
+
+@router.get("/search", response_model=EventPage)
+def search_events(
+    db: DbSession,
+    _: CurrentUser,
+    q: Annotated[str | None, Query(max_length=100, description="Part of the name")] = None,
+    venue: Annotated[str | None, Query(max_length=100)] = None,
+    category: Category | None = None,
+    date_from: Annotated[date | None, Query(alias="from", description="IST date")] = None,
+    date_to: Annotated[date | None, Query(alias="to", description="IST date, inclusive")] = None,
+    min_price: Annotated[Decimal | None, Query(ge=0)] = None,
+    max_price: Annotated[Decimal | None, Query(ge=0)] = None,
+    limit: Limit = 20,
+    offset: Offset = 0,
+) -> EventPage:
+    filters = EventFilters(
+        q=q,
+        venue=venue,
+        category=category,
+        date_from=date_from,
+        date_to=date_to,
+        min_price=min_price,
+        max_price=max_price,
+    )
+    events, total, applied_limit = _service(db).search(filters, limit=limit, offset=offset)
     return EventPage(
         items=[EventOut.model_validate(e) for e in events],
         total=total,
