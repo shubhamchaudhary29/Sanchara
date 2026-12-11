@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from app.bookings.models import Booking
 from app.bookings.repository import BookingStore, DuplicateIdempotencyKey
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.events.repository import EventStore
 
 MAX_PAGE_SIZE = 100
@@ -69,6 +69,31 @@ class BookingService:
         limit = min(limit, MAX_PAGE_SIZE)
         bookings, total = self.bookings.list_for_user(user_id, limit=limit, offset=offset)
         return bookings, total, limit
+
+    def cancel(self, *, booking_id: uuid.UUID, user_id: uuid.UUID) -> Booking:
+        now = self.now()
+        cancelled = self.bookings.cancel_if_allowed(booking_id, user_id, now=now)
+        if cancelled is None:
+            raise self._why_not_cancelled(booking_id, user_id, now)
+        tickets, event_id = cancelled
+        # Same transaction as the status change, so seats come back exactly once.
+        self.bookings.release_seats(event_id, tickets)
+        return self.bookings.get(booking_id)
+
+    def _why_not_cancelled(
+        self, booking_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+    ) -> Exception:
+        booking = self.bookings.get(booking_id)
+        if booking is None:
+            return NotFoundError("Booking not found.")
+        if booking.user_id != user_id:
+            return ForbiddenError("You can only cancel your own bookings.")
+        if booking.status == "cancelled":
+            return ConflictError("This booking is already cancelled.", code="ALREADY_CANCELLED")
+        return ConflictError(
+            "This event has already started, so the booking can't be cancelled.",
+            code="EVENT_STARTED",
+        )
 
     def _why_refused(self, event_id: uuid.UUID, tickets: int, now: datetime) -> Exception:
         """The atomic reservation took nothing; work out which rule stopped it."""

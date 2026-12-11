@@ -2,13 +2,15 @@
 
 import uuid
 from contextlib import AbstractContextManager
+from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.bookings.models import Booking
+from app.events.models import Event
 
 
 class DuplicateIdempotencyKey(Exception):
@@ -22,6 +24,11 @@ class BookingStore(Protocol):
     def list_for_user(
         self, user_id: uuid.UUID, *, limit: int, offset: int
     ) -> tuple[list[Booking], int]: ...
+    def get(self, booking_id: uuid.UUID) -> Booking | None: ...
+    def cancel_if_allowed(
+        self, booking_id: uuid.UUID, user_id: uuid.UUID, *, now: datetime
+    ) -> tuple[int, uuid.UUID] | None: ...
+    def release_seats(self, event_id: uuid.UUID, seats: int) -> None: ...
 
 
 class BookingRepository:
@@ -64,3 +71,40 @@ class BookingRepository:
             .offset(offset)
         ).all()
         return list(rows), total or 0
+
+    def get(self, booking_id: uuid.UUID) -> Booking | None:
+        return self.session.scalar(
+            select(Booking).options(joinedload(Booking.event)).where(Booking.id == booking_id)
+        )
+
+    def cancel_if_allowed(
+        self, booking_id: uuid.UUID, user_id: uuid.UUID, *, now: datetime
+    ) -> tuple[int, uuid.UUID] | None:
+        """Cancel in ONE statement, only if every rule holds. Returns (tickets, event_id) or None.
+
+        The status check is part of the UPDATE, so of two simultaneous cancels only the first
+        matches the row; the second re-checks after the row lock and finds it already cancelled.
+        """
+        row = self.session.execute(
+            update(Booking)
+            .where(
+                Booking.id == booking_id,
+                Booking.user_id == user_id,
+                Booking.status == "confirmed",
+                Booking.event_id == Event.id,
+                Event.starts_at > now,
+            )
+            .values(status="cancelled", cancelled_at=now)
+            .returning(Booking.tickets, Booking.event_id)
+            .execution_options(synchronize_session=False)
+        ).first()
+        return (row.tickets, row.event_id) if row else None
+
+    def release_seats(self, event_id: uuid.UUID, seats: int) -> None:
+        self.session.execute(
+            update(Event)
+            .where(Event.id == event_id)
+            .values(seats_available=Event.seats_available + seats)
+            .execution_options(synchronize_session=False)
+        )
+        self.session.expire_all()

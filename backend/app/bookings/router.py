@@ -53,3 +53,8 @@ def my_bookings(
         limit=applied_limit,
         offset=offset,
     )
+
+
+@router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
+def cancel_booking(booking_id: uuid.UUID, db: DbSession, user: CurrentUser) -> BookingOut:
+    return BookingOut.model_validate(_service(db).cancel(booking_id=booking_id, user_id=user.id))
