@@ -1,13 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fetchEvents } from '../api/events'
-import type { Event } from '../api/types'
+import BookButton from '../components/BookButton'
 import EventCard from '../components/EventCard'
 import EventFilters from '../components/EventFilters'
 import { Alert, Button } from '../components/ui'
 
-export default function EventsPage({ renderAction }: { renderAction?: (event: Event) => ReactNode }) {
+export default function EventsPage() {
   const [params, setParams] = useSearchParams()
   const query = useQuery({
     queryKey: ['events', params.toString()],
@@ -47,7 +46,7 @@ export default function EventsPage({ renderAction }: { renderAction?: (event: Ev
           </p>
           <div className="grid gap-4 md:grid-cols-2">
             {query.data.items.map((event) => (
-              <EventCard key={event.id} event={event} action={renderAction?.(event)} />
+              <EventCard key={event.id} event={event} action={<BookButton event={event} />} />
             ))}
           </div>
         </>
