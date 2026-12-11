@@ -1,14 +1,11 @@
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { AdminRoute, ProtectedRoute } from './components/ProtectedRoute'
+import AdminPage from './pages/AdminPage'
 import EventsPage from './pages/EventsPage'
 import LoginPage from './pages/LoginPage'
 import MyBookingsPage from './pages/MyBookingsPage'
 import RegisterPage from './pages/RegisterPage'
-
-function ComingSoon({ title }: { title: string }) {
-  return <h1 className="text-3xl font-bold">{title}</h1>
-}
 
 export default function App() {
   return (
@@ -21,7 +18,7 @@ export default function App() {
           <Route path="/bookings" element={<MyBookingsPage />} />
         </Route>
         <Route element={<AdminRoute />}>
-          <Route path="/admin" element={<ComingSoon title="Admin" />} />
+          <Route path="/admin" element={<AdminPage />} />
         </Route>
       </Route>
     </Routes>
