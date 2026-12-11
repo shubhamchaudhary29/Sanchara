@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Select, func, select, update
+from sqlalchemy import Select, exists, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,7 @@ class EventStore(Protocol):
         self, event_id: uuid.UUID, tickets: int, *, now: datetime
     ) -> Decimal | None: ...
     def add_seats(self, event_id: uuid.UUID, seats: int) -> bool: ...
+    def soft_delete_if_unbooked(self, event_id: uuid.UUID, *, now: datetime) -> bool: ...
     def search(
         self, *, now: datetime, filters: EventFilters, limit: int, offset: int
     ) -> tuple[list[Event], int]: ...
@@ -125,6 +126,23 @@ class EventRepository:
         )
         self.session.expire_all()
         return updated is not None
+
+    def soft_delete_if_unbooked(self, event_id: uuid.UUID, *, now: datetime) -> bool:
+        """Mark deleted in one statement, only if no confirmed booking exists. True if deleted."""
+        confirmed = exists(
+            select(text("1"))
+            .select_from(text("bookings"))
+            .where(text("bookings.event_id = events.id AND bookings.status = 'confirmed'"))
+        )
+        deleted = self.session.scalar(
+            update(Event)
+            .where(Event.id == event_id, Event.deleted_at.is_(None), ~confirmed)
+            .values(deleted_at=now)
+            .returning(Event.id)
+            .execution_options(synchronize_session=False)
+        )
+        self.session.expire_all()
+        return deleted is not None
 
 
 def _reserve_seats_statement(event_id: uuid.UUID, tickets: int, now: datetime):

@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from app.core.errors import DomainValidationError, NotFoundError
+from app.core.errors import ConflictError, DomainValidationError, NotFoundError
 from app.events.models import Event
 from app.events.repository import EventStore
 from app.events.schemas import EventCreate, EventFilters, EventUpdate
@@ -81,3 +81,12 @@ class EventService:
         if not self.events.add_seats(event_id, seats):
             raise NotFoundError("Event not found.")
         return self.get(event_id)
+
+    def delete(self, event_id: uuid.UUID) -> None:
+        """Soft delete, so booking history keeps pointing at a real event."""
+        self.get(event_id)
+        if not self.events.soft_delete_if_unbooked(event_id, now=self.now()):
+            raise ConflictError(
+                "This event still has confirmed bookings. Cancel them before deleting it.",
+                code="EVENT_HAS_BOOKINGS",
+            )
