@@ -131,3 +131,31 @@ def event_payload(**overrides) -> dict:
     }
     body.update(overrides)
     return body
+
+
+@pytest.fixture
+def make_event(db_session: Session):
+    """make_event(days=7, seats=100, **fields) -> Event, inserted directly (bypasses API rules)."""
+    import uuid
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+
+    from app.events.models import Event
+
+    def _make(days: float = 7, seats: int = 100, **fields):
+        values = {
+            "code": f"EV-{uuid.uuid4().hex[:8]}",
+            "name": "Test Event",
+            "venue": "Test Hall",
+            "category": "concert",
+            "starts_at": datetime.now(UTC) + timedelta(days=days),
+            "ticket_price": Decimal("500.00"),
+            "seats_available": seats,
+        }
+        values.update(fields)
+        event = Event(**values)
+        db_session.add(event)
+        db_session.flush()
+        return event
+
+    return _make
