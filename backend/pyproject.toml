@@ -49,6 +49,8 @@ known-first-party = ["app", "tests"]
 
 [tool.coverage.run]
 source = ["app"]
+# Command-line seed scripts, exercised by hand rather than by the test suite.
+omit = ["app/seed_demo.py"]
 
 [tool.coverage.report]
 # CI fails if coverage drops below this.
