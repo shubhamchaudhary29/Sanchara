@@ -37,8 +37,10 @@ def guarded(db_session: Session) -> Iterator[TestClient]:
 
 def make_user(db_session: Session, role: str = "user") -> tuple[str, str]:
     user = UserRepository(db_session).create(
-        name="Test", email=f"{role}-{uuid.uuid4().hex[:6]}@example.com",
-        password_hash=hash_password("secret123"), role=role,
+        name="Test",
+        email=f"{role}-{uuid.uuid4().hex[:6]}@example.com",
+        password_hash=hash_password("secret123"),
+        role=role,
     )
     return user.email, create_access_token(user.id, user.role)
 

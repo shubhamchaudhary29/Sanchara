@@ -1,0 +1,45 @@
+"""FastAPI guards. Use `user: CurrentUser` for any logged-in user, `user: AdminUser` for admins."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from app.auth.models import User
+from app.auth.repository import UserRepository
+from app.core.db import DbSession
+from app.core.errors import ForbiddenError, UnauthenticatedError
+from app.core.tokens import decode_access_token
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def get_current_user(
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> User:
+    if credentials is None:
+        raise UnauthenticatedError("Please log in to continue.")
+    claims = decode_access_token(credentials.credentials)
+    try:
+        user_id = uuid.UUID(str(claims.get("sub")))
+    except ValueError as exc:
+        raise UnauthenticatedError("Invalid authentication token.") from exc
+    # Reload from the database every time, so a deleted user's token stops working.
+    user = UserRepository(db).get_by_id(user_id)
+    if user is None:
+        raise UnauthenticatedError("Invalid authentication token.")
+    return user
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_admin(user: CurrentUser) -> User:
+    if user.role != "admin":
+        raise ForbiddenError("Only admins can do this.")
+    return user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]
