@@ -1,0 +1,44 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.db import Base
+from app.events.models import Event
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+    __table_args__ = (
+        CheckConstraint("tickets > 0", name="ck_bookings_tickets_positive"),
+        CheckConstraint("status IN ('confirmed', 'cancelled')", name="ck_bookings_status"),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_bookings_user_idempotency_key"),
+        Index("ix_bookings_user_booked_at", "user_id", "booked_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id", ondelete="RESTRICT"))
+    tickets: Mapped[int] = mapped_column(Integer)
+    # The ticket price at the moment of booking, so later price changes never alter this booking.
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    status: Mapped[str] = mapped_column(String(10), default="confirmed")
+    booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    idempotency_key: Mapped[str | None] = mapped_column(String(100), default=None)
+
+    event: Mapped[Event] = relationship(lazy="raise")
