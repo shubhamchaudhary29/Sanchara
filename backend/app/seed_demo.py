@@ -22,12 +22,44 @@ from app.seed_admin import seed_admin
 EVENTS = [
     ("CP-DEL-27", "Coldplay: Music of the Spheres", "JLN Stadium, Delhi", "concert", 9, 4500, 1200),
     ("ARJ-MUM-27", "Arijit Singh Live", "NSCI Dome, Mumbai", "concert", 15, 2999, 6),
-    ("PYC-BLR-27", "PyCon India", "NIMHANS Convention Centre, Bengaluru", "conference", 21, 1500, 350),
+    (
+        "PYC-BLR-27",
+        "PyCon India",
+        "NIMHANS Convention Centre, Bengaluru",
+        "conference",
+        21,
+        1500,
+        350,
+    ),
     ("IPL-FIN-27", "IPL Final", "Narendra Modi Stadium, Ahmedabad", "sports", 30, 3500, 0),
-    ("MUG-DEL-27", "Mughal-e-Azam: The Musical", "Kamani Auditorium, Delhi", "theatre", 12, 1800, 85),
-    ("ISL-KOC-27", "ISL: Kerala Blasters vs Bengaluru FC", "JLN Stadium, Kochi", "sports", 6, 650, 2400),
+    (
+        "MUG-DEL-27",
+        "Mughal-e-Azam: The Musical",
+        "Kamani Auditorium, Delhi",
+        "theatre",
+        12,
+        1800,
+        85,
+    ),
+    (
+        "ISL-KOC-27",
+        "ISL: Kerala Blasters vs Bengaluru FC",
+        "JLN Stadium, Kochi",
+        "sports",
+        6,
+        650,
+        2400,
+    ),
     ("DSUM-HYD-27", "DevSummit Hyderabad", "HICC, Hyderabad", "conference", 40, 999, 500),
-    ("ZKR-PUN-27", "Zakir Khan: Papa Yaar", "Balgandharva Rangmandir, Pune", "theatre", 18, 1200, 9),
+    (
+        "ZKR-PUN-27",
+        "Zakir Khan: Papa Yaar",
+        "Balgandharva Rangmandir, Pune",
+        "theatre",
+        18,
+        1200,
+        9,
+    ),
 ]
 
 
@@ -44,9 +76,13 @@ def seed(session: Session) -> None:
     for code, name, venue, category, days, price, seats in EVENTS:
         session.add(
             Event(
-                code=code, name=name, venue=venue, category=category,
+                code=code,
+                name=name,
+                venue=venue,
+                category=category,
                 starts_at=(now + timedelta(days=days)).replace(hour=13),
-                ticket_price=Decimal(price), seats_available=seats,
+                ticket_price=Decimal(price),
+                seats_available=seats,
             )
         )
     session.flush()
