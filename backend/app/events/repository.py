@@ -24,6 +24,7 @@ class EventStore(Protocol):
     def reserve_seats(
         self, event_id: uuid.UUID, tickets: int, *, now: datetime
     ) -> Decimal | None: ...
+    def add_seats(self, event_id: uuid.UUID, seats: int) -> bool: ...
     def search(
         self, *, now: datetime, filters: EventFilters, limit: int, offset: int
     ) -> tuple[list[Event], int]: ...
@@ -112,6 +113,18 @@ class EventRepository:
         # Objects already loaded in this session must not keep a stale seat count.
         self.session.expire_all()
         return price
+
+    def add_seats(self, event_id: uuid.UUID, seats: int) -> bool:
+        """Atomic increment (seats = seats + n), so it can't clash with a booking in flight."""
+        updated = self.session.scalar(
+            update(Event)
+            .where(Event.id == event_id, Event.deleted_at.is_(None))
+            .values(seats_available=Event.seats_available + seats)
+            .returning(Event.id)
+            .execution_options(synchronize_session=False)
+        )
+        self.session.expire_all()
+        return updated is not None
 
 
 def _reserve_seats_statement(event_id: uuid.UUID, tickets: int, now: datetime):

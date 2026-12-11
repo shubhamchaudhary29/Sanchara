@@ -33,6 +33,10 @@ class EventUpdate(BaseModel):
     ticket_price: Money | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
 
 
+class AddSeatsRequest(BaseModel):
+    seats: StrictInt = Field(ge=1)
+
+
 class EventOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

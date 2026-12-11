@@ -9,6 +9,7 @@ from app.auth.dependencies import AdminUser, CurrentUser
 from app.core.db import DbSession
 from app.events.repository import EventRepository
 from app.events.schemas import (
+    AddSeatsRequest,
     Category,
     EventCreate,
     EventFilters,
@@ -80,3 +81,8 @@ def search_events(
 @router.put("/{event_id}", response_model=EventOut)
 def update_event(event_id: uuid.UUID, body: EventUpdate, db: DbSession, _: AdminUser) -> EventOut:
     return EventOut.model_validate(_service(db).update(event_id, body))
+
+
+@router.post("/{event_id}/add-seats", response_model=EventOut)
+def add_seats(event_id: uuid.UUID, body: AddSeatsRequest, db: DbSession, _: AdminUser) -> EventOut:
+    return EventOut.model_validate(_service(db).add_seats(event_id, body.seats))
