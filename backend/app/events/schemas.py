@@ -36,3 +36,10 @@ class EventOut(BaseModel):
     @property
     def can_book(self) -> bool:
         return self.seats_available > 0 and self.starts_at > datetime.now(UTC)
+
+
+class EventPage(BaseModel):
+    items: list[EventOut]
+    total: int
+    limit: int
+    offset: int
