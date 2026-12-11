@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+
+  --color-ink: #17142a;
+  --color-ink-soft: #4a4560;
+  --color-paper: #f7f3ec;
+  --color-card: #fffdf9;
+  --color-line: #e6dfd2;
+  --color-saffron: #e2580b;
+  --color-saffron-dark: #b84506;
+  --color-indigo: #34298a;
+  --color-mint: #1f7a5a;
+  --color-rose: #b4233c;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+  }
+}
