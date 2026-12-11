@@ -1,11 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Response, status
+from fastapi import APIRouter, Header, Query, Response, status
 
 from app.auth.dependencies import CurrentUser
 from app.bookings.repository import BookingRepository
-from app.bookings.schemas import BookingOut, BookRequest
+from app.bookings.schemas import BookingOut, BookRequest, MyBookingOut, MyBookingPage
 from app.bookings.service import BookingService
 from app.core.db import DbSession
 from app.events.repository import EventRepository
@@ -37,3 +37,19 @@ def book_tickets(
     if not created:
         response.status_code = status.HTTP_200_OK
     return BookingOut.model_validate(booking)
+
+
+@router.get("/bookings/me", response_model=MyBookingPage)
+def my_bookings(
+    db: DbSession,
+    user: CurrentUser,
+    limit: Annotated[int, Query(ge=1)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> MyBookingPage:
+    bookings, total, applied_limit = _service(db).list_mine(user.id, limit=limit, offset=offset)
+    return MyBookingPage(
+        items=[MyBookingOut.model_validate(b) for b in bookings],
+        total=total,
+        limit=applied_limit,
+        offset=offset,
+    )

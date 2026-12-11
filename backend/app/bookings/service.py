@@ -9,6 +9,8 @@ from app.bookings.repository import BookingStore, DuplicateIdempotencyKey
 from app.core.errors import ConflictError, NotFoundError
 from app.events.repository import EventStore
 
+MAX_PAGE_SIZE = 100
+
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
@@ -60,6 +62,13 @@ class BookingService:
             # reservation, so return the winner's booking instead.
             return self.bookings.get_by_key(user_id, idempotency_key), False
         return booking, True
+
+    def list_mine(
+        self, user_id: uuid.UUID, *, limit: int, offset: int
+    ) -> tuple[list[Booking], int, int]:
+        limit = min(limit, MAX_PAGE_SIZE)
+        bookings, total = self.bookings.list_for_user(user_id, limit=limit, offset=offset)
+        return bookings, total, limit
 
     def _why_refused(self, event_id: uuid.UUID, tickets: int, now: datetime) -> Exception:
         """The atomic reservation took nothing; work out which rule stopped it."""
