@@ -2,10 +2,11 @@
 
 import uuid
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -20,6 +21,9 @@ class EventStore(Protocol):
     def add(self, event: Event) -> Event: ...
     def get_active(self, event_id: uuid.UUID) -> Event | None: ...
     def save(self, event: Event) -> Event: ...
+    def reserve_seats(
+        self, event_id: uuid.UUID, tickets: int, *, now: datetime
+    ) -> Decimal | None: ...
     def search(
         self, *, now: datetime, filters: EventFilters, limit: int, offset: int
     ) -> tuple[list[Event], int]: ...
@@ -97,6 +101,32 @@ class EventRepository:
         if filters.max_price is not None:
             query = query.where(Event.ticket_price <= filters.max_price)
         return self._page(query, limit=limit, offset=offset)
+
+    def reserve_seats(self, event_id: uuid.UUID, tickets: int, *, now: datetime) -> Decimal | None:
+        """Check and take the seats in ONE statement. Returns the ticket price, or None if refused.
+
+        Postgres row-locks the event for the duration of this UPDATE, so concurrent bookings for
+        the same event queue up behind each other and each sees the seats the previous one left.
+        """
+        price = self.session.scalar(_reserve_seats_statement(event_id, tickets, now))
+        # Objects already loaded in this session must not keep a stale seat count.
+        self.session.expire_all()
+        return price
+
+
+def _reserve_seats_statement(event_id: uuid.UUID, tickets: int, now: datetime):
+    return (
+        update(Event)
+        .where(
+            Event.id == event_id,
+            Event.deleted_at.is_(None),
+            Event.starts_at > now,
+            Event.seats_available >= tickets,
+        )
+        .values(seats_available=Event.seats_available - tickets)
+        .returning(Event.ticket_price)
+        .execution_options(synchronize_session=False)
+    )
 
 
 def _escape_like(text: str) -> str:
