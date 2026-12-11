@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Fraunces", Georgia, serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
   --font-sans: "Manrope", system-ui, sans-serif;
 
   --color-ink: #17142a;

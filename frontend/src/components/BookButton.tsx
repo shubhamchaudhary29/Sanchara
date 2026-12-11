@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api'
 import { bookTickets } from '../api/bookings'
@@ -25,7 +26,8 @@ export default function BookButton({ event }: { event: Event }) {
       <Button className="w-full" onClick={() => setOpen(true)}>
         Book
       </Button>
-      {open && <BookingDialog event={event} onClose={() => setOpen(false)} />}
+      {/* Portal: a transformed ancestor (the card's hover lift) would otherwise trap the fixed overlay. */}
+      {open && createPortal(<BookingDialog event={event} onClose={() => setOpen(false)} />, document.body)}
     </>
   )
 }

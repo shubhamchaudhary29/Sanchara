@@ -1,4 +1,4 @@
-.PHONY: db install test lint format run migrate
+.PHONY: db install test lint format run migrate seed web web-test
 
 db:
 	docker compose up -d --wait db
@@ -20,3 +20,12 @@ migrate:
 
 run:
 	cd backend && uvicorn app.main:app --reload
+
+seed:
+	cd backend && python -m app.seed_demo
+
+web:
+	cd frontend && npm install && npm run dev
+
+web-test:
+	cd frontend && npm run lint && npm run build && npm test
