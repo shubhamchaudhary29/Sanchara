@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.events.models import Event
 
 INSERT = text(
-    "INSERT INTO events (id, code, name, venue, category, starts_at, ticket_price, seats_available) "
+    "INSERT INTO events "
+    "(id, code, name, venue, category, starts_at, ticket_price, seats_available) "
     "VALUES (gen_random_uuid(), :code, 'Show', 'Hall', :category, now() + interval '7 days', "
     ":price, :seats)"
 )
@@ -24,8 +25,13 @@ def insert(db: Session, *, code="EV-1", category="concert", price=100, seats=10)
 def test_an_event_round_trips_with_exact_money_and_utc_time(db_session: Session) -> None:
     starts = datetime.now(UTC) + timedelta(days=3)
     event = Event(
-        code="CP-DEL", name="Coldplay Live", venue="JLN Stadium", category="concert",
-        starts_at=starts, ticket_price=Decimal("2499.50"), seats_available=500,
+        code="CP-DEL",
+        name="Coldplay Live",
+        venue="JLN Stadium",
+        category="concert",
+        starts_at=starts,
+        ticket_price=Decimal("2499.50"),
+        seats_available=500,
     )
     db_session.add(event)
     db_session.flush()
