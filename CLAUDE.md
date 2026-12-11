@@ -3,11 +3,14 @@
 Sanchara is an event ticket booking system built for the Incubyte TDD kata.
 FastAPI + PostgreSQL backend in `backend/`, React + Tailwind frontend in `frontend/`.
 
-- Design doc (Notion): https://app.notion.com/p/433426c3474181d180c3eb139b14618b
-- Jira board: https://shubhammchaudharyyy.atlassian.net/jira/software/projects/KAN/boards
+Sources of truth, in the repo:
 
-The design doc is the source of truth for endpoints, status codes, error codes and edge-case decisions.
-If a ticket and the design doc disagree, stop and ask.
+- `docs/design.md`: endpoints, request bodies, status and error codes, data model, edge-case decisions.
+- `docs/tickets.md`: every ticket in order, with its branch, PR base and acceptance checklist.
+
+Also: design write-up in Notion (https://app.notion.com/p/433426c3474181d180c3eb139b14618b),
+tickets in Jira (https://shubhammchaudharyyy.atlassian.net/jira/software/projects/KAN/boards).
+If a ticket and `docs/design.md` disagree, stop and ask.
 
 ## Ticket keys
 
@@ -42,14 +45,20 @@ Every ticket has a plan key (TB-n) and a Jira key (KAN-m), where m = n + 10.
 
 ## How to work a ticket
 
-1. Read the Jira ticket. Its acceptance checklist is the list of tests to write.
-2. Branch from an up-to-date `main`, using the branch name in the ticket, e.g. `feat/TB-14-atomic-seat-reservation-and`.
+PRs are stacked: each ticket's branch is created from the previous ticket's branch, and its PR targets
+that branch (the "PR base" in `docs/tickets.md`). The human merges them into `main` later, in order.
+
+1. Read the ticket in `docs/tickets.md`. Its acceptance checklist is the list of tests to write.
+2. Check out the PR base branch, pull it, and create the ticket's branch from it, using the exact branch name.
 3. **Red:** write the failing tests only. Run them and confirm they fail for the right reason
    (an assertion or a missing route, not a syntax error). Commit: `test(TB-n): <what the tests cover>`.
 4. **Green:** write the smallest code that makes them pass. Run the whole suite. Commit: `feat(TB-n): <what now works>`.
 5. **Refactor** only if there is something worth cleaning up, with the suite still green. Commit: `refactor(TB-n): <what changed>`.
-6. Push the branch and open a PR using `.github/pull_request_template.md`.
-7. Stop after one ticket. Don't start the next one until the PR is merged.
+6. Run `make lint` and `make test` (and the frontend checks once it exists). Everything must be green.
+7. Push the branch and open the PR against its base:
+   `gh pr create --base <PR base> --head <branch> --title "KAN-m [TB-n] <title>" --body-file <file>`,
+   filling in `.github/pull_request_template.md`.
+8. Wait for CI on the PR. If a check fails, fix it with a `fix(TB-n): ...` commit on the same branch.
 
 Never put tests and implementation in the same commit. The commit history is graded.
 
@@ -86,6 +95,16 @@ Every commit where AI wrote or changed code carries the `Co-authored-by` trailer
 - Errors are raised as domain exceptions and turned into the standard envelope in one place:
   `{"error": {"code", "message", "details", "request_id"}}`.
 
+## Frontend rules (from TB-20)
+
+- `frontend/`: Vite + React + TypeScript + Tailwind, React Router, TanStack Query.
+- One API client in `frontend/src/api/` that attaches the token, parses the error envelope and logs out on 401.
+- API base URL from `VITE_API_URL` (default `http://localhost:8000`).
+- Show `can_book` / `can_cancel` from the server; never decide by the browser clock.
+- `package.json` scripts must be exactly: `lint` (eslint), `build` (`tsc -b && vite build`), `test` (`vitest run`).
+  CI runs `npm ci`, `npm run lint`, `npm run build`, `npm test`. Commit `package-lock.json`.
+- Use TDD for components with logic (button states, error messages, redirects), with React Testing Library.
+
 ## Testing rules
 
 - pytest against real PostgreSQL. Never SQLite.
@@ -106,7 +125,8 @@ make run       # run the API on http://localhost:8000 (docs at /docs)
 
 ## Don'ts
 
-- Don't add features, libraries or endpoints that aren't in the ticket or the design doc.
+- Don't add features, libraries or endpoints that aren't in the ticket or `docs/design.md`.
+- Don't merge PRs, push to `main`, or change repository settings. The human does that.
 - Don't edit migrations that are already on `main`; add a new one.
 - Don't commit `.env` or secrets.
 - Don't summarise or edit anything in `prompts/`; those are raw AI chat exports.
