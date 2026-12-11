@@ -45,11 +45,11 @@ Every ticket has a plan key (TB-n) and a Jira key (KAN-m), where m = n + 10.
 
 ## How to work a ticket
 
-PRs are stacked: each ticket's branch is created from the previous ticket's branch, and its PR targets
-that branch (the "PR base" in `docs/tickets.md`). The human merges them into `main` later, in order.
+One ticket at a time: each ticket branches from an up-to-date `main`, and its PR is merged into `main`
+with a merge commit once CI is green, before the next ticket starts.
 
 1. Read the ticket in `docs/tickets.md`. Its acceptance checklist is the list of tests to write.
-2. Check out the PR base branch, pull it, and create the ticket's branch from it, using the exact branch name.
+2. `git checkout main && git pull`, then create the ticket's branch with the exact name from `docs/tickets.md`.
 3. **Red:** write the failing tests only. Run them and confirm they fail for the right reason
    (an assertion or a missing route, not a syntax error). Commit: `test(TB-n): <what the tests cover>`.
 4. **Green:** write the smallest code that makes them pass. Run the whole suite. Commit: `feat(TB-n): <what now works>`.
@@ -126,7 +126,7 @@ make run       # run the API on http://localhost:8000 (docs at /docs)
 ## Don'ts
 
 - Don't add features, libraries or endpoints that aren't in the ticket or `docs/design.md`.
-- Don't merge PRs, push to `main`, or change repository settings. The human does that.
+- Never push to `main` directly; `main` is protected and only accepts merged PRs with green CI.
 - Don't edit migrations that are already on `main`; add a new one.
 - Don't commit `.env` or secrets.
 - Don't summarise or edit anything in `prompts/`; those are raw AI chat exports.
