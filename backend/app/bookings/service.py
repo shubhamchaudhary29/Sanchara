@@ -26,26 +26,30 @@ class BookingService:
         self.now = now
 
     def book(self, *, user_id: uuid.UUID, event_id: uuid.UUID, tickets: int) -> Booking:
-        event = self.events.get_active(event_id)
-        if event is None:
-            raise NotFoundError("Event not found.")
-        if event.starts_at <= self.now():
-            raise ConflictError("This event has already started.", code="EVENT_STARTED")
-        if tickets > event.seats_available:
-            raise ConflictError(
-                f"Only {event.seats_available} seats are left for this event.",
-                code="NOT_ENOUGH_SEATS",
-                details={"requested": tickets, "available": event.seats_available},
-            )
-        # Read, check, then write. Simple, but not safe under concurrent bookings (see TB-14).
-        event.seats_available -= tickets
+        now = self.now()
+        price = self.events.reserve_seats(event_id, tickets, now=now)
+        if price is None:
+            raise self._why_refused(event_id, tickets, now)
         return self.bookings.add(
             Booking(
                 user_id=user_id,
-                event_id=event.id,
+                event_id=event_id,
                 tickets=tickets,
-                unit_price=event.ticket_price,
-                total_price=event.ticket_price * tickets,
+                unit_price=price,
+                total_price=price * tickets,
                 status="confirmed",
             )
+        )
+
+    def _why_refused(self, event_id: uuid.UUID, tickets: int, now: datetime) -> Exception:
+        """The atomic reservation took nothing; work out which rule stopped it."""
+        event = self.events.get_active(event_id)
+        if event is None:
+            return NotFoundError("Event not found.")
+        if event.starts_at <= now:
+            return ConflictError("This event has already started.", code="EVENT_STARTED")
+        return ConflictError(
+            f"Only {event.seats_available} seats are left for this event.",
+            code="NOT_ENOUGH_SEATS",
+            details={"requested": tickets, "available": event.seats_available},
         )
