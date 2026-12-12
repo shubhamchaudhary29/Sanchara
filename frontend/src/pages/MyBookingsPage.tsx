@@ -5,7 +5,15 @@ import { ApiError } from '../api'
 import { cancelBooking, fetchMyBookings } from '../api/bookings'
 import type { MyBooking } from '../api/types'
 import { Alert, Button } from '../components/ui'
-import { formatDateTime, formatPrice } from '../lib/format'
+import { formatDateTime, formatPrice, formatTime } from '../lib/format'
+import { CheckoutClosed, payForBooking } from '../lib/payments'
+
+const BADGES: Record<MyBooking['status'], [string, string]> = {
+  confirmed: ['Confirmed', 'bg-mint/10 text-mint'],
+  pending_payment: ['Awaiting payment', 'bg-saffron/10 text-saffron-dark'],
+  cancelled: ['Cancelled', 'bg-ink-soft/10 text-ink-soft'],
+  expired: ['Expired', 'bg-ink-soft/10 text-ink-soft'],
+}
 
 export default function MyBookingsPage() {
   const query = useQuery({ queryKey: ['bookings'], queryFn: fetchMyBookings })
@@ -52,7 +60,15 @@ function BookingRow({ booking }: { booking: MyBooking }) {
       queryClient.invalidateQueries({ queryKey: ['events'] })
     },
   })
-  const isCancelled = booking.status === 'cancelled'
+  const isCancelled = booking.status === 'cancelled' || booking.status === 'expired'
+  const [label, tone] = BADGES[booking.status]
+  const pay = useMutation<unknown, Error>({
+    mutationFn: () => payForBooking(booking.id, booking.payment!, booking.event.name),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] })
+      queryClient.invalidateQueries({ queryKey: ['events'] })
+    },
+  })
 
   return (
     <article
@@ -63,13 +79,7 @@ function BookingRow({ booking }: { booking: MyBooking }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="truncate text-xl font-bold">{booking.event.name}</h2>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                isCancelled ? 'bg-ink-soft/10 text-ink-soft' : 'bg-mint/10 text-mint'
-              }`}
-            >
-              {isCancelled ? 'Cancelled' : 'Confirmed'}
-            </span>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
           </div>
           <p className="text-sm text-ink-soft">
             {booking.event.venue} · {formatDateTime(booking.event.starts_at)}
@@ -85,6 +95,26 @@ function BookingRow({ booking }: { booking: MyBooking }) {
       </div>
 
       {cancel.isError && <div className="mt-3"><Alert>{cancel.error.message}</Alert></div>}
+
+      {booking.refund && (
+        <p className="mt-3 text-sm font-semibold text-mint">
+          {booking.refund.status === 'processed'
+            ? `${formatPrice(booking.refund.amount_paise / 100)} refunded`
+            : `Refund of ${formatPrice(booking.refund.amount_paise / 100)} on its way`}
+        </p>
+      )}
+
+      {booking.status === 'pending_payment' && booking.payment && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-dashed border-line pt-4">
+          {booking.expires_at && (
+            <p className="text-sm">Pay by {formatTime(booking.expires_at)} or the seats go back on sale.</p>
+          )}
+          <Button onClick={() => pay.mutate()} disabled={pay.isPending}>
+            {pay.isPending ? 'Paying…' : 'Pay now'}
+          </Button>
+          {pay.isError && !(pay.error instanceof CheckoutClosed) && <Alert>{pay.error.message}</Alert>}
+        </div>
+      )}
 
       {booking.can_cancel && !isCancelled && (
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-dashed border-line pt-4">

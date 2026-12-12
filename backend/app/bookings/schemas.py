@@ -50,8 +50,14 @@ class BookingEventSummary(BaseModel):
     starts_at: datetime
 
 
+class RefundOut(BaseModel):
+    status: str  # "pending" until Razorpay has it, then "processed"
+    amount_paise: int
+
+
 class MyBookingOut(BookingOut):
     event: BookingEventSummary
+    refund: RefundOut | None = None
 
     @computed_field
     @property

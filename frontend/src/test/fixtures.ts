@@ -54,6 +54,11 @@ export function makeMyBooking(overrides: Partial<MyBooking> = {}): MyBooking {
     status: 'confirmed',
     booked_at: '2026-12-11T10:00:00Z',
     cancelled_at: null,
+    expires_at: null,
+    amount_paise: 500000,
+    currency: 'INR',
+    payment: null,
+    refund: null,
     can_cancel: true,
     event: {
       id: 'event-1',

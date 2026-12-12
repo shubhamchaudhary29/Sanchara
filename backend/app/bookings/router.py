@@ -5,7 +5,14 @@ from fastapi import APIRouter, Depends, Header, Query, Response, status
 
 from app.auth.dependencies import CurrentUser
 from app.bookings.repository import BookingRepository
-from app.bookings.schemas import BookingOut, BookRequest, MyBookingOut, MyBookingPage, PaymentOut
+from app.bookings.schemas import (
+    BookingOut,
+    BookRequest,
+    MyBookingOut,
+    MyBookingPage,
+    PaymentOut,
+    RefundOut,
+)
 from app.bookings.service import BookingService
 from app.core.db import DbSession
 from app.events.repository import EventRepository
@@ -60,12 +67,32 @@ def book_tickets(
 def my_bookings(
     db: DbSession,
     user: CurrentUser,
+    gateway: Annotated[PaymentGateway | None, Depends(get_gateway)],
     limit: Annotated[int, Query(ge=1)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> MyBookingPage:
     bookings, total, applied_limit = _service(db).list_mine(user.id, limit=limit, offset=offset)
+    refunds = PaymentRepository(db).refunds_by_booking([b.id for b in bookings])
+    items = []
+    for booking in bookings:
+        item = MyBookingOut.model_validate(booking)
+        if (
+            gateway is not None
+            and booking.status == "pending_payment"
+            and booking.provider_order_id
+        ):
+            item.payment = PaymentOut(
+                order_id=booking.provider_order_id,
+                key_id=gateway.key_id,
+                amount_paise=booking.amount_paise,
+                currency=booking.currency,
+            )
+        if booking.id in refunds:
+            status, amount = refunds[booking.id]
+            item.refund = RefundOut(status=status, amount_paise=amount)
+        items.append(item)
     return MyBookingPage(
-        items=[MyBookingOut.model_validate(b) for b in bookings],
+        items=items,
         total=total,
         limit=applied_limit,
         offset=offset,
