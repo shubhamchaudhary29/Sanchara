@@ -43,6 +43,9 @@ export default function Layout() {
       <main className="mx-auto max-w-6xl px-5 py-8">
         <Outlet />
       </main>
+      <footer className="mx-auto max-w-6xl px-5 pb-10 text-xs text-ink-soft">
+        Movie titles from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+      </footer>
     </div>
   )
 }

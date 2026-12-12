@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     jwt_ttl_minutes: int = 60
     # Comma-separated list of browser origins allowed to call the API.
     cors_origins: str = "http://localhost:5173"
+    # Imports (python -m app.imports <source>). Each is needed only by its own source.
+    tmdb_api_key: str | None = None
 
     @property
     def cors_origin_list(self) -> list[str]:
