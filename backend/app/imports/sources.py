@@ -30,7 +30,11 @@ class CatalogSource(Protocol):
     def fetch(self) -> list[ListingDraft]: ...
 
 
-class SourceNotConfigured(Exception):
+class SourceError(Exception):
+    """An outside source refused or failed a request."""
+
+
+class SourceNotConfigured(SourceError):
     """A source needs a key, token or file that isn't set."""
 
 
