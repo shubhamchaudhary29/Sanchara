@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -45,3 +46,26 @@ class AdminVendorOut(VendorOut):
 class AdminVendorPage(BaseModel):
     items: list[AdminVendorOut]
     total: int
+
+
+class SalesRow(BaseModel):
+    listing_id: uuid.UUID
+    code: str
+    name: str
+    category: str
+    starts_at: datetime
+    deleted: bool
+    bookings: int
+    tickets: int
+    revenue: Decimal
+
+
+class SalesTotals(BaseModel):
+    bookings: int
+    tickets: int
+    revenue: Decimal
+
+
+class SalesReport(BaseModel):
+    items: list[SalesRow]
+    totals: SalesTotals

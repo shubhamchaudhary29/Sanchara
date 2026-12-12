@@ -66,6 +66,12 @@ class AddSeatsRequest(BaseModel):
     seats: StrictInt = Field(ge=1)
 
 
+class SellerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    business_name: str
+
+
 class EventOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -83,6 +89,7 @@ class EventOut(BaseModel):
     arrives_at: datetime | None
     operator: str | None
     source: str
+    vendor: SellerOut | None = None
 
     @computed_field
     @property

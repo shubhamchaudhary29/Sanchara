@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from app.auth.models import User
 from app.core.errors import ConflictError, DomainValidationError, ForbiddenError, NotFoundError
@@ -87,3 +88,13 @@ class VendorService:
 
     def list_for_admin(self, status: str | None):
         return self.vendors.list_with_users(status)
+
+    def sales(self, vendor: Vendor) -> tuple[list[dict], dict]:
+        """Per-listing rows and the overall totals."""
+        rows = self.vendors.sales(vendor.id)
+        totals = {
+            "bookings": sum(r["bookings"] for r in rows),
+            "tickets": sum(r["tickets"] for r in rows),
+            "revenue": sum((r["revenue"] for r in rows), Decimal("0.00")),
+        }
+        return rows, totals
