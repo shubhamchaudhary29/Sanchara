@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    ForeignKey,
     Integer,
     Numeric,
     String,
@@ -55,6 +56,10 @@ class Event(Base):
     # Where the listing came from: "manual" (admin) or an import source, keyed by external_id.
     source: Mapped[str] = mapped_column(String(20), default="manual", server_default="manual")
     external_id: Mapped[str | None] = mapped_column(String(120), default=None)
+    # The vendor that owns this listing; NULL for platform listings (admin or import).
+    vendor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("vendors.id", ondelete="RESTRICT"), index=True, default=None
+    )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
