@@ -1,6 +1,7 @@
 """Import listings from an outside source. Usage: python -m app.imports <source>
 
-Sources: bus_sample, tmdb. Outside data is fetched only here, never while serving a request.
+Sources: bus_sample, tmdb, trains_csv.
+Outside data is fetched only here, never while serving a request.
 """
 
 import sys
@@ -14,10 +15,14 @@ from app.imports.repository import ImportRepository
 from app.imports.service import ImportService
 from app.imports.sources import CatalogSource, SourceError
 from app.imports.tmdb import TmdbSource
+from app.imports.trains_csv import TrainsCsvSource
 
 SOURCES = {
     "bus_sample": BusSampleSource,
     "tmdb": lambda: TmdbSource(api_key=get_settings().tmdb_api_key),
+    "trains_csv": lambda: TrainsCsvSource(
+        path=get_settings().trains_csv, limit=get_settings().trains_limit
+    ),
 }
 
 
@@ -38,6 +43,8 @@ def main(argv: list[str]) -> None:
             raise SystemExit(f"{argv[0]}: {exc}") from exc
         session.commit()
     print(report)
+    if getattr(source, "bad_rows", 0):
+        print(f"{source.bad_rows} rows in the file couldn't be read and were skipped")
 
 
 if __name__ == "__main__":
