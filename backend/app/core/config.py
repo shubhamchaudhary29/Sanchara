@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     # Imports (python -m app.imports <source>). Each is needed only by its own source.
     tmdb_api_key: str | None = None
+    trains_csv: str | None = None
+    trains_limit: int = 200
 
     @property
     def cors_origin_list(self) -> list[str]:
