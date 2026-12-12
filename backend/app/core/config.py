@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     tmdb_api_key: str | None = None
     trains_csv: str | None = None
     trains_limit: int = 200
+    duffel_token: str | None = None
 
     @property
     def cors_origin_list(self) -> list[str]:
