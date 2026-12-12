@@ -3,6 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -23,8 +25,18 @@ from app.events.models import Event
 class Booking(Base):
     __tablename__ = "bookings"
     __table_args__ = (
-        CheckConstraint("tickets > 0", name="ck_bookings_tickets_positive"),
-        CheckConstraint("status IN ('confirmed', 'cancelled')", name="ck_bookings_status"),
+        CheckConstraint("tickets BETWEEN 1 AND 10", name="ck_bookings_tickets_one_to_ten"),
+        CheckConstraint(
+            "status IN ('pending_payment', 'confirmed', 'cancelled', 'expired')",
+            name="ck_bookings_status",
+        ),
+        Index(
+            "uq_bookings_one_pending_per_user_event",
+            "user_id",
+            "event_id",
+            unique=True,
+            postgresql_where=text("status = 'pending_payment'"),
+        ),
         UniqueConstraint("user_id", "idempotency_key", name="uq_bookings_user_idempotency_key"),
         Index("ix_bookings_user_booked_at", "user_id", "booked_at"),
     )
@@ -36,9 +48,14 @@ class Booking(Base):
     # The ticket price at the moment of booking, so later price changes never alter this booking.
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
-    status: Mapped[str] = mapped_column(String(10), default="confirmed")
+    status: Mapped[str] = mapped_column(String(20), default="confirmed")
     booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     idempotency_key: Mapped[str | None] = mapped_column(String(100), default=None)
+    # Payments (v2). amount_paise is fixed at booking time; every gateway call uses it.
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    provider_order_id: Mapped[str | None] = mapped_column(String(64), unique=True, default=None)
+    amount_paise: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    currency: Mapped[str] = mapped_column(String(3), default="INR", server_default="INR")
 
     event: Mapped[Event] = relationship(lazy="raise")

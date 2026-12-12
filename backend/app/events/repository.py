@@ -136,15 +136,23 @@ class EventRepository:
         return updated is not None
 
     def soft_delete_if_unbooked(self, event_id: uuid.UUID, *, now: datetime) -> bool:
-        """Mark deleted in one statement, only if no confirmed booking exists. True if deleted."""
-        confirmed = exists(
+        """Mark deleted in one statement, only if no live booking exists. True if deleted.
+
+        Live means confirmed, or pending payment (a payment could still confirm it).
+        """
+        live = exists(
             select(text("1"))
             .select_from(text("bookings"))
-            .where(text("bookings.event_id = events.id AND bookings.status = 'confirmed'"))
+            .where(
+                text(
+                    "bookings.event_id = events.id "
+                    "AND bookings.status IN ('pending_payment', 'confirmed')"
+                )
+            )
         )
         deleted = self.session.scalar(
             update(Event)
-            .where(Event.id == event_id, Event.deleted_at.is_(None), ~confirmed)
+            .where(Event.id == event_id, Event.deleted_at.is_(None), ~live)
             .values(deleted_at=now)
             .returning(Event.id)
             .execution_options(synchronize_session=False)

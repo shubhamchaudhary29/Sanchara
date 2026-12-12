@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, computed_field
 
 class BookRequest(BaseModel):
     # StrictInt: "2", 2.5 and null are rejected instead of being coerced.
-    tickets: StrictInt = Field(ge=1)
+    tickets: StrictInt = Field(ge=1, le=10)
 
 
 class BookingOut(BaseModel):
@@ -22,6 +22,9 @@ class BookingOut(BaseModel):
     status: str
     booked_at: datetime
     cancelled_at: datetime | None = None
+    expires_at: datetime | None = None
+    amount_paise: int | None = None
+    currency: str = "INR"
 
 
 class BookingEventSummary(BaseModel):
