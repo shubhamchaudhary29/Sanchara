@@ -71,8 +71,11 @@ class CheckoutService:
             try:
                 order_id = self.gateway.create_order(amount_paise=amount, receipt=str(booking_id))
             except GatewayError as exc:
-                self.store.expire_hold(booking_id)
-                self.commit()
+                # Only the request that made the hold may give it up: a retry with the same
+                # key may be racing the first request, which could still get its order.
+                if created:
+                    self.store.expire_hold(booking_id)
+                    self.commit()
                 raise ServiceUnavailableError(
                     "Payments are unavailable right now, so your seats were released. "
                     "Please try again in a minute.",

@@ -6,8 +6,14 @@ from datetime import UTC, datetime
 
 from app.bookings.models import Booking
 from app.bookings.repository import BookingStore
-from app.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
-from app.payments.gateway import PaymentGateway
+from app.core.errors import (
+    BadRequestError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ServiceUnavailableError,
+)
+from app.payments.gateway import GatewayError, PaymentGateway
 from app.payments.repository import PaymentStore
 
 
@@ -47,8 +53,23 @@ class PaymentService:
                 "if money left your account, it will be refunded.",
                 code="BAD_SIGNATURE",
             )
+        try:
+            # Outside any lock: ask Razorpay whether this payment really was captured.
+            found = {p.id: p for p in self.gateway.fetch_order_payments(order_id)}
+        except GatewayError as exc:
+            raise ServiceUnavailableError(
+                "We couldn't confirm the payment with Razorpay just now. If it went through, "
+                "your booking is confirmed automatically within a few minutes.",
+                code="PAYMENT_UNAVAILABLE",
+            ) from exc
+        if payment_id not in found or found[payment_id].status != "captured":
+            raise ConflictError(
+                "Razorpay hasn't captured this payment yet, so the booking isn't confirmed. "
+                "If it goes through, it is confirmed automatically.",
+                code="PAYMENT_NOT_CAPTURED",
+            )
         outcome = self.payments.record_captured_payment(
-            booking_id, order_id, payment_id, booking.amount_paise, now=self.now()
+            booking_id, order_id, payment_id, found[payment_id].amount_paise, now=self.now()
         )
         if outcome == "refund":
             # Keep the refund before answering with an error (errors roll the request back).

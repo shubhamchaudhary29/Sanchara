@@ -23,14 +23,14 @@ log = logging.getLogger(__name__)
 def send_refund(payments: PaymentStore, gateway: PaymentGateway, refund: Refund) -> bool:
     """Make sure Razorpay has refunded this payment. True once it has."""
     try:
-        existing = gateway.list_refunds(refund.provider_payment_id)
-        refund_id = (
-            existing[0].id
-            if existing
-            else gateway.refund(
+        # Only refunds Razorpay hasn't marked failed count, and they must cover the amount.
+        done = [r for r in gateway.list_refunds(refund.provider_payment_id) if r.status != "failed"]
+        if done and sum(r.amount_paise for r in done) >= refund.amount_paise:
+            refund_id = done[0].id
+        else:
+            refund_id = gateway.refund(
                 payment_id=refund.provider_payment_id, amount_paise=refund.amount_paise
             )
-        )
     except GatewayError as exc:
         log.warning("Refund %s for %s not sent yet: %s", refund.id, refund.provider_payment_id, exc)
         return False
@@ -61,7 +61,7 @@ class RefundService:
         self.commit()
         for refund in self.payments.pending_refunds(booking_id=booking_id):
             send_refund(self.payments, self.gateway, refund)
-        self.commit()
+            self.commit()  # never hold one refund's row lock through the next Razorpay call
         return self.booking_service.bookings.get(booking_id)
 
 

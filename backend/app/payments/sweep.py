@@ -22,7 +22,8 @@ from app.payments.gateway import GatewayError, PaymentGateway
 from app.payments.refunds import process_pending_refunds
 from app.payments.repository import PaymentRepository
 
-RECONCILE_WINDOW = timedelta(hours=24)
+# Expired or cancelled orders are checked for late money for this long after booking.
+RECONCILE_WINDOW = timedelta(days=7)
 
 
 @dataclass
