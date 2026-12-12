@@ -31,12 +31,25 @@ export type Booking = {
   tickets: number
   unit_price: string
   total_price: string
-  status: 'confirmed' | 'cancelled'
+  status: BookingStatus
   booked_at: string
   cancelled_at: string | null
+  /** When an unpaid hold runs out. */
+  expires_at: string | null
+  amount_paise: number | null
+  currency: string
+  /** Set while the booking waits for payment: opens Razorpay Checkout. */
+  payment: Payment | null
 }
+
+export type BookingStatus = 'pending_payment' | 'confirmed' | 'cancelled' | 'expired'
+
+export type Payment = { order_id: string; key_id: string; amount_paise: number; currency: string }
+
+export type Refund = { status: 'pending' | 'processed'; amount_paise: number }
 
 export type MyBooking = Booking & {
   can_cancel: boolean
+  refund: Refund | null
   event: Pick<Event, 'id' | 'code' | 'name' | 'venue' | 'category' | 'starts_at'>
 }

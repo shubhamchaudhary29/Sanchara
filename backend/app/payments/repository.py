@@ -156,3 +156,15 @@ class PaymentRepository:
             self.session.scalar(select(Payment.id).where(Payment.provider_payment_id == payment_id))
             is not None
         )
+
+    def refunds_by_booking(self, booking_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[str, int]]:
+        """(status, total paise) of the refunds for each booking; "pending" while any is."""
+        out: dict[uuid.UUID, tuple[str, int]] = {}
+        for refund in self.session.scalars(
+            select(Refund).where(Refund.booking_id.in_(booking_ids))
+        ):
+            status, amount = out.get(refund.booking_id, ("processed", 0))
+            if refund.status == "pending":
+                status = "pending"
+            out[refund.booking_id] = (status, amount + refund.amount_paise)
+        return out

@@ -11,5 +11,20 @@ export function bookTickets(eventId: string, tickets: number, idempotencyKey: st
 
 export const fetchMyBookings = () => api.request<Page<MyBooking>>('/api/bookings/me?limit=50')
 
+export type CheckoutResult = {
+  razorpay_payment_id: string
+  razorpay_order_id: string
+  razorpay_signature: string
+}
+
+export const verifyPayment = (bookingId: string, result: CheckoutResult) =>
+  api.request<Booking>(`/api/bookings/${bookingId}/payment/verify`, {
+    method: 'POST',
+    body: {
+      razorpay_payment_id: result.razorpay_payment_id,
+      razorpay_signature: result.razorpay_signature,
+    },
+  })
+
 export const cancelBooking = (bookingId: string) =>
   api.request<Booking>(`/api/bookings/${bookingId}/cancel`, { method: 'POST' })
