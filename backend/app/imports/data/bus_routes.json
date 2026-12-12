@@ -1,0 +1,11 @@
+{
+  "note": "Sample data. There is no free public API for Indian intercity buses, so these routes are hand-written and every departure, price and seat count is generated.",
+  "routes": [
+    {"id": "DEL-JAI-VOLVO", "name": "Delhi to Jaipur Volvo AC Sleeper", "origin": "Delhi", "destination": "Jaipur", "venue": "Kashmere Gate ISBT, Delhi", "operator": "RSRTC", "departs": "23:00", "hours": 6, "price": [700, 1100], "seats": 36},
+    {"id": "DEL-DDN-SCANIA", "name": "Delhi to Dehradun Scania AC", "origin": "Delhi", "destination": "Dehradun", "venue": "Kashmere Gate ISBT, Delhi", "operator": "Uttarakhand Roadways", "departs": "06:30", "hours": 6, "price": [600, 950], "seats": 45},
+    {"id": "MUM-PUN-SHIVNERI", "name": "Mumbai to Pune Shivneri", "origin": "Mumbai", "destination": "Pune", "venue": "Dadar East, Mumbai", "operator": "MSRTC", "departs": "07:00", "hours": 4, "price": [450, 600], "seats": 45},
+    {"id": "BLR-MYS-AIRAVAT", "name": "Bengaluru to Mysuru Airavat", "origin": "Bengaluru", "destination": "Mysuru", "venue": "Kempegowda Bus Station, Bengaluru", "operator": "KSRTC", "departs": "08:30", "hours": 3, "price": [350, 500], "seats": 40},
+    {"id": "HYD-VJA-GARUDA", "name": "Hyderabad to Vijayawada Garuda Plus", "origin": "Hyderabad", "destination": "Vijayawada", "venue": "MGBS, Hyderabad", "operator": "TSRTC", "departs": "22:00", "hours": 6, "price": [650, 900], "seats": 40},
+    {"id": "CHN-PDY-ULTRA", "name": "Chennai to Puducherry Ultra Deluxe", "origin": "Chennai", "destination": "Puducherry", "venue": "CMBT Koyambedu, Chennai", "operator": "SETC", "departs": "09:00", "hours": 4, "price": [250, 400], "seats": 44}
+  ]
+}
