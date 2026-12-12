@@ -91,6 +91,15 @@ class EventRepository:
             query = query.where(Event.venue.ilike(f"%{_escape_like(filters.venue)}%", escape="\\"))
         if filters.category:
             query = query.where(Event.category == filters.category)
+        for column, value in (
+            (Event.origin, filters.origin),
+            (Event.destination, filters.destination),
+        ):
+            if value:
+                query = query.where(column.ilike(f"%{_escape_like(value)}%", escape="\\"))
+        if filters.on_date:
+            day = datetime.combine(filters.on_date, datetime.min.time(), tzinfo=IST)
+            query = query.where(Event.starts_at >= day, Event.starts_at < day + timedelta(days=1))
         if filters.date_from:
             start = datetime.combine(filters.date_from, datetime.min.time(), tzinfo=IST)
             query = query.where(Event.starts_at >= start)
