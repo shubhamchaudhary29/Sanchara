@@ -10,6 +10,17 @@ class BookRequest(BaseModel):
     tickets: StrictInt = Field(ge=1, le=10)
 
 
+class PaymentOut(BaseModel):
+    """Opens Razorpay Checkout for a pending booking."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: str
+    key_id: str
+    amount_paise: int
+    currency: str
+
+
 class BookingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -25,6 +36,7 @@ class BookingOut(BaseModel):
     expires_at: datetime | None = None
     amount_paise: int | None = None
     currency: str = "INR"
+    payment: PaymentOut | None = None
 
 
 class BookingEventSummary(BaseModel):

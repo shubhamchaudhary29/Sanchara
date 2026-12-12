@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from app.bookings.models import Booking
-from app.bookings.repository import BookingStore, DuplicateIdempotencyKey
+from app.bookings.repository import BookingStore, DuplicateIdempotencyKey, DuplicatePendingHold
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.events.repository import EventStore
 from app.payments.money import to_paise
@@ -35,25 +35,25 @@ class BookingService:
         event_id: uuid.UUID,
         tickets: int,
         idempotency_key: str | None = None,
+        hold_until: datetime | None = None,
     ) -> tuple[Booking, bool]:
-        """Book tickets. Returns (booking, created); created is False for an idempotent repeat."""
+        """Book tickets. Returns (booking, created); created is False for an idempotent repeat.
+
+        With hold_until, a paid booking is only a hold (pending_payment) until then; free
+        listings, and every booking when hold_until is None, are confirmed at once.
+        """
         if idempotency_key:
             existing = self.bookings.get_by_key(user_id, idempotency_key)
             if existing is not None:
                 return existing, False
-        held = self.bookings.pending_for(user_id, event_id)
-        if held is not None:
-            raise ConflictError(
-                "You already have an unpaid booking for this event. Pay for it or let it expire.",
-                code="PAYMENT_PENDING",
-                details={"booking_id": str(held.id)},
-            )
+        self._refuse_second_hold(user_id, event_id)
         now = self.now()
         try:
             with self.bookings.savepoint():
                 price = self.events.reserve_seats(event_id, tickets, now=now)
                 if price is None:
                     raise self._why_refused(event_id, tickets, now)
+                needs_payment = hold_until is not None and price * tickets > 0
                 booking = self.bookings.add(
                     Booking(
                         user_id=user_id,
@@ -62,15 +62,29 @@ class BookingService:
                         unit_price=price,
                         total_price=price * tickets,
                         amount_paise=to_paise(price * tickets),
-                        status="confirmed",
+                        status="pending_payment" if needs_payment else "confirmed",
+                        expires_at=hold_until if needs_payment else None,
                         idempotency_key=idempotency_key,
                     )
                 )
+        except DuplicatePendingHold:
+            # A parallel request from the same user won the hold; our seats were rolled back.
+            self._refuse_second_hold(user_id, event_id)
+            raise
         except DuplicateIdempotencyKey:
             # A parallel request with the same key won. The savepoint rolled back our seat
             # reservation, so return the winner's booking instead.
             return self.bookings.get_by_key(user_id, idempotency_key), False
         return booking, True
+
+    def _refuse_second_hold(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
+        held = self.bookings.pending_for(user_id, event_id)
+        if held is not None:
+            raise ConflictError(
+                "You already have an unpaid booking for this event. Pay for it or let it expire.",
+                code="PAYMENT_PENDING",
+                details={"booking_id": str(held.id)},
+            )
 
     def list_mine(
         self, user_id: uuid.UUID, *, limit: int, offset: int
