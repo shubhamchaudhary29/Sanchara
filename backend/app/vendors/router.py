@@ -5,6 +5,11 @@ from fastapi import APIRouter, Query, status
 
 from app.auth.dependencies import AdminUser, CurrentUser
 from app.core.db import DbSession
+from app.events.repository import EventRepository
+from app.events.schemas import EventCreate, EventOut
+from app.events.service import EventService
+from app.vendors.dependencies import VerifiedVendor
+from app.vendors.listings import VendorListingService
 from app.vendors.repository import VendorRepository
 from app.vendors.schemas import (
     AdminVendorOut,
@@ -62,3 +67,12 @@ def review_vendor(
     return VendorOut.model_validate(
         _service(db).review(vendor_id, action, reason=reason, admin=admin)
     )
+
+
+def _listings(db: DbSession, vendor) -> VendorListingService:
+    return VendorListingService(EventService(EventRepository(db)), vendor)
+
+
+@router.post("/vendor/listings", status_code=status.HTTP_201_CREATED, response_model=EventOut)
+def create_listing(body: EventCreate, db: DbSession, vendor: VerifiedVendor) -> EventOut:
+    return EventOut.model_validate(_listings(db, vendor).create(body))

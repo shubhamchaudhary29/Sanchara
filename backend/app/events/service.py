@@ -48,9 +48,9 @@ class EventService:
         if problems:
             raise DomainValidationError("The route doesn't match the category.", details=problems)
 
-    def create(self, data: EventCreate) -> Event:
+    def create(self, data: EventCreate, *, vendor_id: uuid.UUID | None = None) -> Event:
         self._require_future(data.starts_at)
-        event = Event(**data.model_dump())
+        event = Event(**data.model_dump(), vendor_id=vendor_id)
         self._require_valid_route(event)
         event.code = event.code.strip()
         return self.events.add(event)
