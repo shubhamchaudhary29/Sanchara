@@ -19,13 +19,22 @@ IST = ZoneInfo("Asia/Kolkata")
 
 class EventStore(Protocol):
     def add(self, event: Event) -> Event: ...
-    def get_active(self, event_id: uuid.UUID) -> Event | None: ...
+    def get_active(
+        self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None
+    ) -> Event | None: ...
+    def list_for_vendor(
+        self, vendor_id: uuid.UUID, *, limit: int, offset: int
+    ) -> tuple[list[Event], int]: ...
     def save(self, event: Event) -> Event: ...
     def reserve_seats(
         self, event_id: uuid.UUID, tickets: int, *, now: datetime
     ) -> Decimal | None: ...
-    def add_seats(self, event_id: uuid.UUID, seats: int) -> bool: ...
-    def soft_delete_if_unbooked(self, event_id: uuid.UUID, *, now: datetime) -> bool: ...
+    def add_seats(
+        self, event_id: uuid.UUID, seats: int, *, vendor_id: uuid.UUID | None = None
+    ) -> bool: ...
+    def soft_delete_if_unbooked(
+        self, event_id: uuid.UUID, *, now: datetime, vendor_id: uuid.UUID | None = None
+    ) -> bool: ...
     def search(
         self, *, now: datetime, filters: EventFilters, limit: int, offset: int
     ) -> tuple[list[Event], int]: ...
@@ -66,11 +75,18 @@ class EventRepository:
     def list_upcoming(self, *, now: datetime, limit: int, offset: int) -> tuple[list[Event], int]:
         return self._page(self._upcoming(now), limit=limit, offset=offset)
 
-    def get_active(self, event_id: uuid.UUID) -> Event | None:
-        """An event that hasn't been soft-deleted."""
-        return self.session.scalar(
-            select(Event).where(Event.id == event_id, Event.deleted_at.is_(None))
-        )
+    def get_active(
+        self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None
+    ) -> Event | None:
+        """An event that hasn't been soft-deleted (and, with vendor_id, belongs to that vendor)."""
+        query = select(Event).where(Event.id == event_id, Event.deleted_at.is_(None))
+        return self.session.scalar(_owned_by(query, vendor_id))
+
+    def list_for_vendor(
+        self, vendor_id: uuid.UUID, *, limit: int, offset: int
+    ) -> tuple[list[Event], int]:
+        query = select(Event).where(Event.vendor_id == vendor_id, Event.deleted_at.is_(None))
+        return self._page(query, limit=limit, offset=offset)
 
     def save(self, event: Event) -> Event:
         try:
@@ -123,10 +139,12 @@ class EventRepository:
         self.session.expire_all()
         return price
 
-    def add_seats(self, event_id: uuid.UUID, seats: int) -> bool:
+    def add_seats(
+        self, event_id: uuid.UUID, seats: int, *, vendor_id: uuid.UUID | None = None
+    ) -> bool:
         """Atomic increment (seats = seats + n), so it can't clash with a booking in flight."""
         updated = self.session.scalar(
-            update(Event)
+            _owned_by(update(Event), vendor_id)
             .where(Event.id == event_id, Event.deleted_at.is_(None))
             .values(seats_available=Event.seats_available + seats)
             .returning(Event.id)
@@ -135,7 +153,9 @@ class EventRepository:
         self.session.expire_all()
         return updated is not None
 
-    def soft_delete_if_unbooked(self, event_id: uuid.UUID, *, now: datetime) -> bool:
+    def soft_delete_if_unbooked(
+        self, event_id: uuid.UUID, *, now: datetime, vendor_id: uuid.UUID | None = None
+    ) -> bool:
         """Mark deleted in one statement, only if no live booking exists. True if deleted.
 
         Live means confirmed, or pending payment (a payment could still confirm it).
@@ -151,7 +171,7 @@ class EventRepository:
             )
         )
         deleted = self.session.scalar(
-            update(Event)
+            _owned_by(update(Event), vendor_id)
             .where(Event.id == event_id, Event.deleted_at.is_(None), ~live)
             .values(deleted_at=now)
             .returning(Event.id)
@@ -159,6 +179,11 @@ class EventRepository:
         )
         self.session.expire_all()
         return deleted is not None
+
+
+def _owned_by(statement, vendor_id: uuid.UUID | None):
+    """Ownership is part of the statement itself, never a separate check in Python."""
+    return statement if vendor_id is None else statement.where(Event.vendor_id == vendor_id)
 
 
 def _reserve_seats_statement(event_id: uuid.UUID, tickets: int, now: datetime):

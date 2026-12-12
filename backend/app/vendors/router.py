@@ -1,12 +1,12 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.auth.dependencies import AdminUser, CurrentUser
 from app.core.db import DbSession
 from app.events.repository import EventRepository
-from app.events.schemas import EventCreate, EventOut
+from app.events.schemas import AddSeatsRequest, EventCreate, EventOut, EventPage, EventUpdate
 from app.events.service import EventService
 from app.vendors.dependencies import VerifiedVendor
 from app.vendors.listings import VendorListingService
@@ -76,3 +76,39 @@ def _listings(db: DbSession, vendor) -> VendorListingService:
 @router.post("/vendor/listings", status_code=status.HTTP_201_CREATED, response_model=EventOut)
 def create_listing(body: EventCreate, db: DbSession, vendor: VerifiedVendor) -> EventOut:
     return EventOut.model_validate(_listings(db, vendor).create(body))
+
+
+@router.get("/vendor/listings", response_model=EventPage)
+def my_listings(
+    db: DbSession,
+    vendor: VerifiedVendor,
+    limit: Annotated[int, Query(ge=1)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> EventPage:
+    events, total, applied = _listings(db, vendor).list_mine(limit=limit, offset=offset)
+    return EventPage(
+        items=[EventOut.model_validate(e) for e in events],
+        total=total,
+        limit=applied,
+        offset=offset,
+    )
+
+
+@router.put("/vendor/listings/{event_id}", response_model=EventOut)
+def update_listing(
+    event_id: uuid.UUID, body: EventUpdate, db: DbSession, vendor: VerifiedVendor
+) -> EventOut:
+    return EventOut.model_validate(_listings(db, vendor).update(event_id, body))
+
+
+@router.post("/vendor/listings/{event_id}/add-seats", response_model=EventOut)
+def add_listing_seats(
+    event_id: uuid.UUID, body: AddSeatsRequest, db: DbSession, vendor: VerifiedVendor
+) -> EventOut:
+    return EventOut.model_validate(_listings(db, vendor).add_seats(event_id, body.seats))
+
+
+@router.delete("/vendor/listings/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_listing(event_id: uuid.UUID, db: DbSession, vendor: VerifiedVendor) -> Response:
+    _listings(db, vendor).delete(event_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
