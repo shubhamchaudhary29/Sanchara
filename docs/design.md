@@ -105,7 +105,7 @@ List endpoints take `limit` (default 20, max 100) and `offset` and return `{"ite
 | PUT /api/events/{id} | admin | 200 event | 404, 409 EVENT_CODE_TAKEN, 422, 403 |
 | DELETE /api/events/{id} | admin | 204 | 404, 409 EVENT_HAS_BOOKINGS, 403 |
 | POST /api/events/{id}/add-seats | admin | 200 event | 404, 422, 403 |
-| POST /api/events/{id}/book | user | 201 `{"booking", "payment"}` (200 on an idempotent repeat); `payment` is `{"order_id", "key_id", "amount_paise", "currency"}` or null when no payment is needed | 404, 409 NOT_ENOUGH_SEATS, 409 EVENT_STARTED, 409 PAYMENT_PENDING, 422, 503 PAYMENT_UNAVAILABLE |
+| POST /api/events/{id}/book | user | 201 booking (200 on an idempotent repeat), with `status`, `expires_at`, `amount_paise` and `payment`: `{"order_id", "key_id", "amount_paise", "currency"}` for a pending booking, null when no payment is needed | 404, 409 NOT_ENOUGH_SEATS, 409 EVENT_STARTED, 409 PAYMENT_PENDING, 422, 503 PAYMENT_UNAVAILABLE |
 | POST /api/bookings/{id}/payment/verify | booking owner | 200 booking with status `confirmed` | 400 BAD_SIGNATURE, 403, 404, 409 HOLD_EXPIRED |
 | GET /api/bookings/me | user | 200 own bookings, newest first, each with `can_cancel` and an event summary | 401 |
 | POST /api/bookings/{id}/cancel | booking owner | 200 booking with status `cancelled` (a paid booking also gets a refund) | 403, 404, 409 ALREADY_CANCELLED, 409 EVENT_STARTED |
