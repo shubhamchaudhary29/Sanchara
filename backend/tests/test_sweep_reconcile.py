@@ -22,7 +22,7 @@ def status_of(db: Session, booking: dict) -> str:
     return db.scalar(select(Booking.status).where(Booking.id == booking["id"]))
 
 
-def test_a_payment_nobody_verified_confirms_its_booking(
+def test_a_payment_nobody_verified_confirms_its_booking_while_the_seats_are_held(
     pay_client: TestClient, user_headers: dict, make_event, gateway, db_session: Session
 ) -> None:
     booking = book(pay_client, user_headers, make_event()).json()
@@ -39,7 +39,8 @@ def test_a_payment_that_arrived_after_expiry_is_refunded(
 ) -> None:
     event = make_event(seats=10)
     booking = book(pay_client, user_headers, event).json()
-    payment_id, _ = gateway.pay(booking["payment"]["order_id"])
+    sweep(db_session, gateway, now=LATER)  # the hold runs out unpaid
+    payment_id, _ = gateway.pay(booking["payment"]["order_id"])  # then the money arrives
 
     report = sweep(db_session, gateway, now=LATER)
 
@@ -71,6 +72,7 @@ def test_a_second_run_changes_nothing(
     late = book(pay_client, user_headers, make_event()).json()
     gateway.pay(paid["payment"]["order_id"])
     sweep(db_session, gateway, now=datetime.now(UTC))
+    sweep(db_session, gateway, now=LATER)
     gateway.pay(late["payment"]["order_id"])
     sweep(db_session, gateway, now=LATER)
 
