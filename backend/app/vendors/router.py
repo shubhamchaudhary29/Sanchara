@@ -1,9 +1,18 @@
-from fastapi import APIRouter, status
+import uuid
+from typing import Annotated, Literal
 
-from app.auth.dependencies import CurrentUser
+from fastapi import APIRouter, Query, status
+
+from app.auth.dependencies import AdminUser, CurrentUser
 from app.core.db import DbSession
 from app.vendors.repository import VendorRepository
-from app.vendors.schemas import VendorApplication, VendorOut
+from app.vendors.schemas import (
+    AdminVendorOut,
+    AdminVendorPage,
+    ReviewRequest,
+    VendorApplication,
+    VendorOut,
+)
 from app.vendors.service import VendorService
 
 router = APIRouter(prefix="/api", tags=["vendors"])
@@ -21,3 +30,35 @@ def apply(body: VendorApplication, db: DbSession, user: CurrentUser) -> VendorOu
 @router.get("/vendor/me", response_model=VendorOut)
 def my_vendor(db: DbSession, user: CurrentUser) -> VendorOut:
     return VendorOut.model_validate(_service(db).mine(user))
+
+
+@router.get("/admin/vendors", response_model=AdminVendorPage)
+def list_vendors(
+    db: DbSession,
+    _: AdminUser,
+    status_: Annotated[
+        Literal["pending", "verified", "rejected", "suspended"] | None, Query(alias="status")
+    ] = None,
+) -> AdminVendorPage:
+    rows = _service(db).list_for_admin(status_)
+    items = [
+        AdminVendorOut.model_validate(
+            {**VendorOut.model_validate(v).model_dump(), "user_name": name, "user_email": email}
+        )
+        for v, name, email in rows
+    ]
+    return AdminVendorPage(items=items, total=len(items))
+
+
+@router.post("/admin/vendors/{vendor_id}/{action}", response_model=VendorOut)
+def review_vendor(
+    vendor_id: uuid.UUID,
+    action: Literal["verify", "reject", "suspend", "reinstate"],
+    db: DbSession,
+    admin: AdminUser,
+    body: ReviewRequest | None = None,
+) -> VendorOut:
+    reason = body.reason if body else None
+    return VendorOut.model_validate(
+        _service(db).review(vendor_id, action, reason=reason, admin=admin)
+    )

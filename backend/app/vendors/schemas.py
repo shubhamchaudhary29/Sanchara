@@ -18,6 +18,10 @@ class VendorApplication(BaseModel):
         return sorted(set(value))
 
 
+class ReviewRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class VendorOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -29,3 +33,15 @@ class VendorOut(BaseModel):
     status_reason: str | None
     reviewed_at: datetime | None
     created_at: datetime
+
+
+class AdminVendorOut(VendorOut):
+    """What an admin sees: the applicant's account too, so they can get in touch."""
+
+    user_name: str
+    user_email: str
+
+
+class AdminVendorPage(BaseModel):
+    items: list[AdminVendorOut]
+    total: int
