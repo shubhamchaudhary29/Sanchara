@@ -85,7 +85,7 @@ describe('BookButton with payments', () => {
 
   it('resumes an unpaid booking instead of making another', async () => {
     serve((url) =>
-      url.includes('/book')
+      url.endsWith('/book')
         ? { status: 409, body: { error: { code: 'PAYMENT_PENDING', message: 'You already have an unpaid booking.', details: { booking_id: 'b9' } } } }
         : { status: 200, body: page([makeMyBooking({ id: 'b9', status: 'pending_payment', payment: { ...payment, order_id: 'order_9' } })]) },
     )
