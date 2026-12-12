@@ -1,0 +1,31 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+Category = Literal["movie", "train", "bus", "flight"]
+
+
+class VendorApplication(BaseModel):
+    business_name: str = Field(min_length=2, max_length=120)
+    contact_phone: str = Field(pattern=r"^\+?[0-9][0-9 \-]{6,18}[0-9]$")
+    categories: list[Category] = Field(min_length=1, max_length=4)
+
+    @field_validator("categories")
+    @classmethod
+    def _unique(cls, value: list[str]) -> list[str]:
+        return sorted(set(value))
+
+
+class VendorOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    business_name: str
+    contact_phone: str
+    categories: list[str]
+    status: str
+    status_reason: str | None
+    reviewed_at: datetime | None
+    created_at: datetime
