@@ -116,6 +116,7 @@ class EventService:
         self.get(event_id)
         if not self.events.soft_delete_if_unbooked(event_id, now=self.now()):
             raise ConflictError(
-                "This event still has confirmed or unpaid bookings. Cancel them or let them expire first.",
+                "This event still has confirmed or unpaid bookings. "
+                "Cancel them, or let unpaid ones expire, before deleting it.",
                 code="EVENT_HAS_BOOKINGS",
             )
