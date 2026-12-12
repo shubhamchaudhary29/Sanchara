@@ -187,3 +187,23 @@ def make_event(db_session: Session):
         return event
 
     return _make
+
+
+@pytest.fixture
+def gateway():
+    """An in-memory Razorpay."""
+    from tests.payments.fake_gateway import FakeGateway
+
+    return FakeGateway()
+
+
+@pytest.fixture
+def pay_client(db_session: Session, gateway) -> Iterator[TestClient]:
+    """An API client with payments on, talking to the fake gateway."""
+    from app.payments.dependencies import get_gateway
+
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_gateway] = lambda: gateway
+    with TestClient(app) as test_client:
+        yield test_client

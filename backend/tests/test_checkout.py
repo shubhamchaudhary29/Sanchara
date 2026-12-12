@@ -1,36 +1,16 @@
 """With Razorpay on, booking holds the seats, commits, and only then creates a payment order."""
 
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.bookings.models import Booking
-from app.core.db import get_db
 from app.events.models import Event
-from app.main import create_app
-from app.payments.dependencies import get_gateway
-from tests.payments.fake_gateway import FakeGateway
-
-
-@pytest.fixture
-def gateway() -> FakeGateway:
-    return FakeGateway()
-
-
-@pytest.fixture
-def pay_client(db_session: Session, gateway: FakeGateway) -> Iterator[TestClient]:
-    """An API client with payments on, talking to the fake gateway."""
-    app = create_app()
-    app.dependency_overrides[get_db] = lambda: db_session
-    app.dependency_overrides[get_gateway] = lambda: gateway
-    with TestClient(app) as test_client:
-        yield test_client
+from tests.payments.fake_gateway import FakeGateway  # noqa: F401 (type of the gateway fixture)
 
 
 def book(client: TestClient, headers: dict, event, tickets: int = 2, key: str | None = None):

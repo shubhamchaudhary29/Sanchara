@@ -78,10 +78,12 @@ def test_one_payment_row_per_razorpay_payment(db_session: Session, make_user, ma
         db_session.flush()
 
 
-def test_one_refund_per_booking(db_session: Session, make_user, make_event) -> None:
+def test_one_refund_per_razorpay_payment(db_session: Session, make_user, make_event) -> None:
     user, _ = make_user()
     booking = add_booking(db_session, user, make_event())
     db_session.add(Refund(booking_id=booking.id, provider_payment_id="pay_1", amount_paise=100))
+    # A customer who paid twice for one booking is owed a refund for each payment.
+    db_session.add(Refund(booking_id=booking.id, provider_payment_id="pay_2", amount_paise=100))
     db_session.flush()
 
     with pytest.raises(IntegrityError):

@@ -23,7 +23,7 @@ class Payment(Base):
 
 
 class Refund(Base):
-    """A full refund owed for a booking. Written in the same transaction that decides it's owed."""
+    """A full refund owed for one payment, written in the transaction that decides it's owed."""
 
     __tablename__ = "refunds"
     __table_args__ = (
@@ -33,9 +33,9 @@ class Refund(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     booking_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("bookings.id", ondelete="RESTRICT"), unique=True
+        ForeignKey("bookings.id", ondelete="RESTRICT"), index=True
     )
-    provider_payment_id: Mapped[str] = mapped_column(String(64))
+    provider_payment_id: Mapped[str] = mapped_column(String(64), unique=True)
     provider_refund_id: Mapped[str | None] = mapped_column(String(64), default=None)
     amount_paise: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(20), default="pending")

@@ -20,6 +20,11 @@ class DomainValidationError(AppError):
     code = "VALIDATION_ERROR"
 
 
+class BadRequestError(AppError):
+    status_code = 400
+    code = "BAD_REQUEST"
+
+
 class UnauthenticatedError(AppError):
     status_code = 401
     code = "UNAUTHENTICATED"
