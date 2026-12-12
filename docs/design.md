@@ -83,7 +83,8 @@ Every error response has this shape. Unexpected errors return 500 with no stack 
 | 409 | `EVENT_STARTED` | Booking or cancelling once the event has started |
 | 409 | `ALREADY_CANCELLED` | Cancelling a cancelled booking |
 | 409 | `EVENT_HAS_BOOKINGS` | Deleting an event with pending or confirmed bookings |
-| 409 | `PAYMENT_PENDING` | Booking an event where you already hold an unpaid booking (details carry its `booking_id`) |
+| 409 | `PAYMENT_PENDING` | Booking an event where you already hold an unpaid booking (details carry its `booking_id`), or cancelling a booking that isn't paid yet |
+| 409 | `BOOKING_EXPIRED` | Cancelling a booking that expired unpaid |
 | 409 | `HOLD_EXPIRED` | Paying after the hold expired; the payment is refunded |
 | 400 | `BAD_SIGNATURE` | Payment signature doesn't match the stored order |
 | 503 | `PAYMENT_UNAVAILABLE` | Razorpay couldn't create the order; the hold is released |
@@ -108,7 +109,7 @@ List endpoints take `limit` (default 20, max 100) and `offset` and return `{"ite
 | POST /api/events/{id}/book | user | 201 booking (200 on an idempotent repeat), with `status`, `expires_at`, `amount_paise` and `payment`: `{"order_id", "key_id", "amount_paise", "currency"}` for a pending booking, null when no payment is needed | 404, 409 NOT_ENOUGH_SEATS, 409 EVENT_STARTED, 409 PAYMENT_PENDING, 422, 503 PAYMENT_UNAVAILABLE |
 | POST /api/bookings/{id}/payment/verify | booking owner | 200 booking with status `confirmed` | 400 BAD_SIGNATURE, 403, 404, 409 HOLD_EXPIRED |
 | GET /api/bookings/me | user | 200 own bookings, newest first, each with `can_cancel` and an event summary | 401 |
-| POST /api/bookings/{id}/cancel | booking owner | 200 booking with status `cancelled` (a paid booking also gets a refund) | 403, 404, 409 ALREADY_CANCELLED, 409 EVENT_STARTED |
+| POST /api/bookings/{id}/cancel | booking owner | 200 booking with status `cancelled` (a paid booking also gets a refund) | 403, 404, 409 ALREADY_CANCELLED, 409 EVENT_STARTED, 409 PAYMENT_PENDING, 409 BOOKING_EXPIRED |
 | GET /api/health | anyone | 200 `{"status": "ok", "database": "ok"}` | 503 when the database is unreachable |
 
 ### Request bodies
