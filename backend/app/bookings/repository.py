@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -35,6 +35,9 @@ class BookingStore(Protocol):
     ) -> tuple[int, uuid.UUID] | None: ...
     def release_seats(self, event_id: uuid.UUID, seats: int) -> None: ...
     def expire_hold(self, booking_id: uuid.UUID) -> bool: ...
+    def expire_holds(
+        self, *, now: datetime, event_id: uuid.UUID | None = None, batch: int = 100
+    ) -> int: ...
     def attach_order(self, booking_id: uuid.UUID, order_id: str) -> None: ...
 
 
@@ -150,3 +153,42 @@ class BookingRepository:
             .execution_options(synchronize_session=False)
         )
         self.session.expire_all()
+
+    def expire_holds(
+        self, *, now: datetime, event_id: uuid.UUID | None = None, batch: int = 100
+    ) -> int:
+        """Expire up to `batch` unpaid holds past their time and return their seats, in ONE
+        statement. Rows another transaction has locked (a payment being confirmed right now)
+        are skipped, never waited for, so two sweepers can't release the same seats twice.
+        Returns how many holds expired.
+        """
+        expired = self.session.scalar(
+            text(
+                """
+                WITH due AS (
+                    SELECT id FROM bookings
+                    WHERE status = 'pending_payment' AND expires_at < :now
+                      AND (CAST(:event_id AS uuid) IS NULL OR event_id = CAST(:event_id AS uuid))
+                    ORDER BY id
+                    FOR UPDATE SKIP LOCKED
+                    LIMIT :batch
+                ),
+                expired AS (
+                    UPDATE bookings SET status = 'expired'
+                    WHERE id IN (SELECT id FROM due)
+                    RETURNING event_id, tickets
+                ),
+                released AS (
+                    UPDATE events SET seats_available = events.seats_available + freed.seats
+                    FROM (SELECT event_id, sum(tickets) AS seats FROM expired GROUP BY event_id)
+                        AS freed
+                    WHERE events.id = freed.event_id
+                    RETURNING events.id
+                )
+                SELECT count(*) FROM expired
+                """
+            ),
+            {"now": now, "event_id": event_id, "batch": batch},
+        )
+        self.session.expire_all()
+        return expired or 0
