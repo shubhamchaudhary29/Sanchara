@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     # Payments: "none" confirms bookings at once (v1 behaviour); "razorpay" takes payment first.
     payments_provider: Literal["none", "razorpay"] = "none"
+    razorpay_key_id: str | None = None
+    razorpay_key_secret: str | None = None
     # Imports (python -m app.imports <source>). Each is needed only by its own source.
     tmdb_api_key: str | None = None
     trains_csv: str | None = None

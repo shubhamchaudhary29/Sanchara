@@ -4,4 +4,7 @@ from decimal import Decimal
 
 
 def to_paise(rupees: Decimal) -> int:
-    return int(rupees * 100)
+    paise = rupees * 100
+    if paise != paise.to_integral_value():
+        raise ValueError(f"{rupees} rupees is not a whole number of paise")
+    return int(paise)
