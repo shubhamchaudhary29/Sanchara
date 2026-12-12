@@ -1,10 +1,10 @@
 """All SQL for payments and refunds."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal, Protocol
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -132,3 +132,27 @@ class PaymentRepository:
             .execution_options(synchronize_session=False)
         )
         self.session.expire_all()
+
+    def orders_to_reconcile(self, *, now: datetime, window: timedelta) -> list[Booking]:
+        """Bookings whose Razorpay order might hold a payment we haven't recorded: every
+        pending one, plus recently expired or cancelled ones (money can arrive late)."""
+        return list(
+            self.session.scalars(
+                select(Booking).where(
+                    Booking.provider_order_id.is_not(None),
+                    or_(
+                        Booking.status == "pending_payment",
+                        and_(
+                            Booking.status.in_(("expired", "cancelled")),
+                            Booking.booked_at > now - window,
+                        ),
+                    ),
+                )
+            )
+        )
+
+    def is_recorded(self, payment_id: str) -> bool:
+        return (
+            self.session.scalar(select(Payment.id).where(Payment.provider_payment_id == payment_id))
+            is not None
+        )
