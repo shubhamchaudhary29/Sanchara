@@ -1,7 +1,8 @@
 # Tickets
 
-Work them strictly in this order. Each ticket branches from an up-to-date `main`, and its PR is merged
-(with a merge commit) once CI is green, before the next ticket starts.
+Work them strictly in this order. Each ticket branches from an up-to-date base branch (`main` for TB-1 to
+TB-24, `v2` from TB-25 on), and its PR is merged into that base (with a merge commit) once CI is green,
+before the next ticket starts. `main` is frozen as the Incubyte submission.
 
 Jira: https://shubhammchaudharyyy.atlassian.net/browse/KAN-m, where m = n + 10.
 
@@ -261,3 +262,221 @@ Event table, one form for create and edit, delete with a confirm step (shows the
 - [ ] "My AI Usage" section, including that the design was AI-assisted
 - [ ] Raw chat exports in `prompts/`
 - [ ] Public repo link submitted
+
+# v2
+
+## TB-25 · KAN-35 · v2 design, tickets and branching rules
+
+- Branch: `docs/TB-25-v2-design-tickets-branching`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2
+
+Update `docs/design.md` for v2 (categories, routes, payments, imports), add TB-25 to TB-41 here, change the branching rule in `CLAUDE.md`, and add `v2` to the CI push trigger.
+
+- [ ] design.md no longer lists payments as out of scope
+- [ ] CI is green on the PR into `v2`
+
+## TB-26 · KAN-36 · Categories: movie, train, bus, flight with route fields
+
+- Branch: `feat/TB-26-categories-and-route-fields`
+- PR base: `v2`
+- Category: Events · Priority: Must · v2
+
+New category values, route columns, `source`/`external_id`, the category CHECK and the price CHECK. The migration refuses to run while old-category rows exist and has a real downgrade. Seed and existing tests updated.
+
+- [ ] Test: a train without destination gives 422
+- [ ] Test: arrives_at not after starts_at gives 422
+- [ ] Test: category `concert` gives 422
+- [ ] Test: the database rejects a movie row with a route
+- [ ] Migration upgrade/downgrade on an empty DB; refuses with old rows
+
+## TB-27 · KAN-37 · Search by category, route and date
+
+- Branch: `feat/TB-27-search-by-route-and-date`
+- PR base: `v2`
+- Category: Events · Priority: Must · v2
+
+`origin`, `destination` and `date` filters.
+
+- [ ] Test: filter by category returns only that category
+- [ ] Test: origin/destination match ignoring case
+- [ ] Test: date returns departures on that IST day only
+- [ ] Test: filters combine
+
+## TB-28 · KAN-38 · Frontend: category tabs, route cards, admin route fields
+
+- Branch: `feat/TB-28-frontend-category-tabs`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2
+
+Types, category tabs, route cards, route filters, admin route fields.
+
+- [ ] Test: picking a tab filters the list by category
+- [ ] Test: a train card shows route and times
+- [ ] Test: admin form shows route fields only for transport categories
+
+## TB-29 · KAN-39 · Import framework, upsert and bus sample source
+
+- Branch: `feat/TB-29-import-framework-and-upsert`
+- PR base: `v2`
+- Category: Imports · Priority: Must · v2
+
+`CatalogSource` protocol, `ImportService` upsert by (source, external_id), CLI, bus sample source.
+
+- [ ] Test: first run creates N listings
+- [ ] Test: rerun creates 0 and reports N unchanged
+- [ ] Test: a listing with bookings keeps its price, time and route and is reported as skipped
+- [ ] Test: manual rows are never touched
+
+## TB-30 · KAN-40 · Movies from TMDB now playing
+
+- Branch: `feat/TB-30-movies-from-tmdb`
+- PR base: `v2`
+- Category: Imports · Priority: Must · v2
+
+TMDB source from a recorded fixture; generated cinema, showtimes, price and seats; TMDB credit in the UI.
+
+- [ ] Test: the fixture parses into listing drafts
+- [ ] Test: generated showtimes and prices are deterministic per movie
+- [ ] Test: a missing key gives a clear error
+- [ ] TMDB attribution line in the footer
+
+## TB-31 · KAN-41 · Trains from the data.gov.in timetable
+
+- Branch: `feat/TB-31-trains-from-timetable`
+- PR base: `v2`
+- Category: Imports · Priority: Must · v2
+
+CSV source; one listing per train per day for the next 7 days.
+
+- [ ] Test: rows parse into one listing per train per day
+- [ ] Test: an overnight arrival rolls to the next day
+- [ ] Test: bad rows are skipped and counted
+
+## TB-32 · KAN-42 · Flights from Duffel test mode
+
+- Branch: `feat/TB-32-flights-from-duffel`
+- PR base: `v2`
+- Category: Imports · Priority: Must · v2
+
+Duffel offer requests for a few Indian routes; schedule only, INR price and seats generated.
+
+- [ ] Test: offer slices parse into listing drafts
+- [ ] Test: duplicate offers for the same flight collapse to one external_id
+- [ ] Test: a missing token gives a clear error
+
+## TB-33 · KAN-43 · Booking states, payments and refunds tables
+
+- Branch: `feat/TB-33-booking-states-and-payment`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2
+
+Widen status, new states and columns, payments and refunds tables, one pending hold per user per event, max 10 tickets, `PAYMENTS_PROVIDER=none` keeps v1 behaviour.
+
+- [ ] The whole v1 suite stays green with provider none
+- [ ] Test: soft delete is blocked by a pending booking
+- [ ] Test: a second pending booking for the same event gives 409 PAYMENT_PENDING
+- [ ] Test: more than 10 tickets gives 422
+- [ ] Migration upgrade/downgrade
+
+## TB-34 · KAN-44 · Payment gateway: Razorpay adapter, signatures and fake
+
+- Branch: `feat/TB-34-payment-gateway-razorpay`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2
+
+Gateway Protocol, signature check as a pure function, Razorpay adapter over httpx, fake gateway, paise conversion.
+
+- [ ] Test: a known signature vector passes; a tampered one fails
+- [ ] Test: ₹499.50 becomes 49950 paise; fractional paise are rejected
+- [ ] Test: order and refund responses parse from recorded fixtures
+- [ ] Test: a Razorpay error becomes a gateway error
+
+## TB-35 · KAN-45 · Book creates a seat hold and a payment order
+
+- Branch: `feat/TB-35-book-creates-hold-and`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2
+
+Hold committed before the order call; order id stored; free events confirm directly.
+
+- [ ] Test: the hold is committed before the order call
+- [ ] Test: an order failure expires the booking, restores seats and returns 503
+- [ ] Test: a free event confirms directly with payment null
+- [ ] Test: an idempotent retry returns the same booking and the same order
+
+## TB-36 · KAN-46 · Expire unpaid holds and return seats
+
+- Branch: `feat/TB-36-expire-unpaid-holds`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2
+
+Expiry statement with SKIP LOCKED; per-event sweep before booking; `make sweep`.
+
+- [ ] Test: an expired hold releases its seats once
+- [ ] Test: booking a sold-out event works after a hold there expires
+- [ ] Test: two concurrent sweepers release seats exactly once
+
+## TB-37 · KAN-47 · Verify payment and confirm booking
+
+- Branch: `feat/TB-37-verify-payment`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2
+
+Verify endpoint and `record_captured_payment()`.
+
+- [ ] Test: a valid payment confirms the booking
+- [ ] Test: a bad signature gives 400 BAD_SIGNATURE and changes nothing
+- [ ] Test: verifying twice is idempotent (one payment row)
+- [ ] Test: verify after the hold expired gives 409 HOLD_EXPIRED and a refund row
+- [ ] Test: verify racing the sweeper leaves exactly one outcome and the seats add up
+
+## TB-38 · KAN-48 · Cancel a paid booking with a refund
+
+- Branch: `feat/TB-38-cancel-with-refund`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2
+
+Refund row in the cancel transaction, API call after commit, retry in sweep.
+
+- [ ] Test: the refund row is created in the cancel transaction
+- [ ] Test: double cancel creates one refund
+- [ ] Test: an API failure leaves the refund pending and the cancel still succeeds
+- [ ] Test: a retry finds an existing refund and doesn't refund twice
+
+## TB-39 · KAN-49 · Reconcile payments in make sweep
+
+- Branch: `feat/TB-39-reconcile-payments`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2
+
+Reconcile, expire and retry refunds in one command.
+
+- [ ] Test: a captured payment on a pending booking confirms it
+- [ ] Test: a captured payment on an expired booking creates a refund
+- [ ] Test: a second run changes nothing
+
+## TB-40 · KAN-50 · Frontend: Razorpay checkout and payment states
+
+- Branch: `feat/TB-40-frontend-razorpay-checkout`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2
+
+Checkout, verify, resume a pending booking, expired and refund states.
+
+- [ ] Test: checkout opens with the order id and amount from the server
+- [ ] Test: success calls verify and shows the confirmed booking
+- [ ] Test: a pending booking shows a resume button; PAYMENT_PENDING resumes it
+- [ ] Test: expired and refunded bookings render their status
+
+## TB-41 · KAN-51 · v2 README, decision records and data sources table
+
+- Branch: `docs/TB-41-v2-readme-and-adrs`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2
+
+README v2 setup, real-vs-generated table, two ADRs, test report.
+
+- [ ] A fresh clone runs following only the README
+- [ ] Data sources table marks every generated field
+- [ ] Test report numbers match a real run
