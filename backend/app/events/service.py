@@ -70,6 +70,10 @@ class EventService:
     def update(self, event_id: uuid.UUID, data: EventUpdate) -> Event:
         event = self.get(event_id)
         changes = data.model_dump(exclude_unset=True, exclude_none=True)
+        # Route fields may be cleared with an explicit null (a trip turned into a movie).
+        for field in ("origin", "destination", "arrives_at", "operator"):
+            if field in data.model_fields_set and getattr(data, field) is None:
+                changes[field] = None
         if "starts_at" in changes:
             self._require_future(changes["starts_at"])
         if "code" in changes:
