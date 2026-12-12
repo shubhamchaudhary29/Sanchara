@@ -135,7 +135,9 @@ class PaymentRepository:
 
     def orders_to_reconcile(self, *, now: datetime, window: timedelta) -> list[Booking]:
         """Bookings whose Razorpay order might hold a payment we haven't recorded: every
-        pending one, plus recently expired or cancelled ones (money can arrive late)."""
+        pending one, plus expired or cancelled ones from the window that have no payment
+        recorded yet (Razorpay orders never expire, so money can arrive late)."""
+        recorded = select(Payment.booking_id)
         return list(
             self.session.scalars(
                 select(Booking).where(
@@ -145,6 +147,7 @@ class PaymentRepository:
                         and_(
                             Booking.status.in_(("expired", "cancelled")),
                             Booking.booked_at > now - window,
+                            Booking.id.not_in(recorded),
                         ),
                     ),
                 )

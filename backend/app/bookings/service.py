@@ -46,10 +46,11 @@ class BookingService:
             existing = self.bookings.get_by_key(user_id, idempotency_key)
             if existing is not None:
                 return existing, False
-        self._refuse_second_hold(user_id, event_id)
         now = self.now()
-        # Expired holds on this event go back on sale first, so they never turn a buyer away.
+        # Expired holds on this event go back on sale first, so they never turn a buyer away,
+        # including the buyer whose own hold just ran out.
         self.bookings.expire_holds(now=now, event_id=event_id)
+        self._refuse_second_hold(user_id, event_id)
         try:
             with self.bookings.savepoint():
                 price = self.events.reserve_seats(event_id, tickets, now=now)

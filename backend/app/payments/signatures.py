@@ -10,4 +10,5 @@ def payment_signature_is_valid(order_id: str, payment_id: str, signature: str, s
     expected = hmac.new(
         secret.encode(), f"{order_id}|{payment_id}".encode(), hashlib.sha256
     ).hexdigest()
-    return hmac.compare_digest(expected, signature or "")
+    # Bytes, so a signature with non-ASCII characters is simply wrong rather than an error.
+    return hmac.compare_digest(expected.encode(), (signature or "").encode())

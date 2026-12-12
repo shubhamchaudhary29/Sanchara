@@ -88,6 +88,7 @@ Every error response has this shape. Unexpected errors return 500 with no stack 
 | 409 | `HOLD_EXPIRED` | Paying after the hold expired; the payment is refunded |
 | 400 | `BAD_SIGNATURE` | Payment signature doesn't match the stored order |
 | 503 | `PAYMENT_UNAVAILABLE` | Razorpay couldn't create the order; the hold is released |
+| 409 | `PAYMENT_NOT_CAPTURED` | Verify called for a payment Razorpay hasn't captured (auto-capture must be on) |
 | 422 | `VALIDATION_ERROR` | Input that doesn't make sense (bad types, ranges, past dates) |
 | 500 | `INTERNAL_ERROR` | Anything unexpected |
 
@@ -164,7 +165,7 @@ Booking states: `pending_payment → confirmed | expired`, `confirmed → cancel
 | Paid but can't confirm | If the payment can't confirm its own booking (expired, cancelled, event started), the same transaction inserts a pending refund. Seats are never re-grabbed. The API answers 409 HOLD_EXPIRED. |
 | Expiry | `UPDATE bookings SET status = 'expired'` for `pending_payment` rows past `expires_at`, picked with `FOR UPDATE SKIP LOCKED LIMIT 100`, and their seats returned in the same statement. A booking request first runs it for its own event only. `make sweep` runs it for all events. |
 | Cancel a paid booking | The v1 cancel UPDATE, seat return and a pending refund row in one transaction. After commit, the request calls the refund API and marks the row `processed`; a failure leaves it `pending`. |
-| `make sweep` | 1. Reconcile: for bookings with an order that are pending, or expired/cancelled in the last 24 hours without a refund, fetch the order's payments from Razorpay and pass captured ones to `record_captured_payment()`. 2. Expire holds. 3. Retry pending refunds, first checking the payment's existing refunds so nothing is refunded twice. This covers "paid, then closed the tab" without a webhook. |
+| `make sweep` | 1. Reconcile: for bookings with an order that are pending, or expired/cancelled in the last 7 days with no payment recorded, fetch the order's payments from Razorpay and pass captured ones to `record_captured_payment()`. 2. Expire holds. 3. Retry pending refunds, first checking the payment's existing refunds so nothing is refunded twice. This covers "paid, then closed the tab" without a webhook. |
 
 Tests never call Razorpay: the gateway is a Protocol with a fake, and the Razorpay adapter is tested against
 recorded responses through `httpx.MockTransport`.
