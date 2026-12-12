@@ -1,5 +1,4 @@
 import uuid
-from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
@@ -120,10 +119,5 @@ def delete_listing(event_id: uuid.UUID, db: DbSession, vendor: VerifiedVendor) -
 
 @router.get("/vendor/sales", response_model=SalesReport)
 def my_sales(db: DbSession, vendor: SellingVendor) -> SalesReport:
-    rows = [SalesRow(**r) for r in VendorRepository(db).sales(vendor.id)]
-    totals = SalesTotals(
-        bookings=sum(r.bookings for r in rows),
-        tickets=sum(r.tickets for r in rows),
-        revenue=sum((r.revenue for r in rows), Decimal("0.00")),
-    )
-    return SalesReport(items=rows, totals=totals)
+    rows, totals = _service(db).sales(vendor)
+    return SalesReport(items=[SalesRow(**r) for r in rows], totals=SalesTotals(**totals))
