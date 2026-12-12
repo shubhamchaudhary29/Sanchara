@@ -177,6 +177,17 @@ They also cut things: webhooks (no public URL when running locally) and an admin
 
 **Payments** ([ADR 6](docs/adr/0006-payment-state-machine.md)). Booking holds the seats for 10 minutes and commits before Razorpay is called. Checkout's signed result confirms the hold with one guarded `UPDATE`. A payment that can't confirm its booking gets a refund row in the same transaction. Cancelling a paid booking refunds it in full. `make sweep` confirms payments nobody verified, expires holds and retries refunds.
 
+**Hardening.** After the 17 tickets, an independent agent that hadn't seen the code reviewed the payments flow. It found no way to lose money, oversell or refund twice. It did find six gaps, and TB-42 fixed them test-first:
+
+- A user's own expired hold blocked them from booking again.
+- A refund Razorpay marked "failed" was counted as done.
+- Late payments were only checked for 24 hours.
+- A retry could release another request's hold.
+- Verify trusted an uncaptured payment.
+- A non-ASCII signature caused a 500.
+
+Known limit: money that reaches an expired order more than 7 days after booking is only caught by a webhook, which this local setup doesn't have.
+
 **Imported listings** ([ADR 7](docs/adr/0007-import-upsert.md)). Most of the data is real, but some fields had to be generated. This is exactly which:
 
 | Category | Source | Real | Generated |
