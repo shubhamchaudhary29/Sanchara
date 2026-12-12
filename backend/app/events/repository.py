@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Select, exists, func, select, text, update
+from sqlalchemy import Select, exists, func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,7 @@ class EventStore(Protocol):
     def get_active(
         self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None
     ) -> Event | None: ...
+    def get_listed(self, event_id: uuid.UUID) -> Event | None: ...
     def list_for_vendor(
         self, vendor_id: uuid.UUID, *, limit: int, offset: int
     ) -> tuple[list[Event], int]: ...
@@ -70,7 +71,9 @@ class EventRepository:
 
     @staticmethod
     def _upcoming(now: datetime) -> Select:
-        return select(Event).where(Event.deleted_at.is_(None), Event.starts_at > now)
+        return select(Event).where(
+            Event.deleted_at.is_(None), Event.starts_at > now, _seller_is_active()
+        )
 
     def list_upcoming(self, *, now: datetime, limit: int, offset: int) -> tuple[list[Event], int]:
         return self._page(self._upcoming(now), limit=limit, offset=offset)
@@ -81,6 +84,14 @@ class EventRepository:
         """An event that hasn't been soft-deleted (and, with vendor_id, belongs to that vendor)."""
         query = select(Event).where(Event.id == event_id, Event.deleted_at.is_(None))
         return self.session.scalar(_owned_by(query, vendor_id))
+
+    def get_listed(self, event_id: uuid.UUID) -> Event | None:
+        """An event the public can see: not deleted, and not from a suspended vendor."""
+        return self.session.scalar(
+            select(Event).where(
+                Event.id == event_id, Event.deleted_at.is_(None), _seller_is_active()
+            )
+        )
 
     def list_for_vendor(
         self, vendor_id: uuid.UUID, *, limit: int, offset: int
@@ -181,6 +192,18 @@ class EventRepository:
         return deleted is not None
 
 
+def _seller_is_active():
+    """A platform listing, or a vendor's listing while that vendor is verified."""
+    return or_(
+        Event.vendor_id.is_(None),
+        exists(
+            select(text("1"))
+            .select_from(text("vendors"))
+            .where(text("vendors.id = events.vendor_id AND vendors.status = 'verified'"))
+        ),
+    )
+
+
 def _owned_by(statement, vendor_id: uuid.UUID | None):
     """Ownership is part of the statement itself, never a separate check in Python."""
     return statement if vendor_id is None else statement.where(Event.vendor_id == vendor_id)
@@ -194,6 +217,8 @@ def _reserve_seats_statement(event_id: uuid.UUID, tickets: int, now: datetime):
             Event.deleted_at.is_(None),
             Event.starts_at > now,
             Event.seats_available >= tickets,
+            # A suspended vendor's listing can't be booked, even by id.
+            _seller_is_active(),
         )
         .values(seats_available=Event.seats_available - tickets)
         .returning(Event.ticket_price)
