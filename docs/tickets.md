@@ -480,3 +480,156 @@ README v2 setup, real-vs-generated table, two ADRs, test report.
 - [ ] A fresh clone runs following only the README
 - [ ] Data sources table marks every generated field
 - [ ] Test report numbers match a real run
+
+## TB-42 · KAN-52 · Payment hardening from the independent review
+
+- Branch: `fix/TB-42-payment-hardening`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2
+
+Six gaps found by an independent review of the payments code (see the PR).
+
+- [ ] Test: your own expired hold doesn't block booking again
+- [ ] Test: a failed refund at Razorpay isn't counted as done
+- [ ] Test: late payments on expired orders are reconciled for 7 days
+- [ ] Test: a retry whose order call fails leaves the first request's hold alone
+- [ ] Test: verify refuses a payment Razorpay hasn't captured
+- [ ] Test: a non-ASCII signature is a 400
+
+# v2.1: vendors and category visuals
+
+## TB-43 · KAN-53 · Vendor system and category visuals: design and tickets
+
+- Branch: `docs/TB-43-vendor-design-and-tickets`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2.1
+
+- [ ] design.md has the vendor section, rule table and error codes
+- [ ] tickets.md lists TB-43 to TB-55 with PR base v2
+- [ ] CI green
+
+## TB-44 · KAN-54 · Vendors table, apply and my vendor status
+
+- Branch: `feat/TB-44-vendors-apply-and-me`
+- PR base: `v2`
+- Category: Auth · Priority: Must · v2.1
+
+- [ ] Test: one vendor row per user; unknown category, empty categories and unknown status are rejected by the database
+- [ ] Test: a user applies and gets 201 pending
+- [ ] Test: applying again gets 409; an admin applying gets 403
+- [ ] Test: a rejected vendor re-applies, goes back to pending and the reason is cleared
+- [ ] Test: GET /api/vendor/me returns 404 for a non-vendor
+
+## TB-45 · KAN-55 · Admin reviews vendors: verify, reject, suspend, reinstate
+
+- Branch: `feat/TB-45-admin-reviews-vendors`
+- PR base: `v2`
+- Category: Auth · Priority: Must · v2.1
+
+- [ ] Test: verify records who reviewed and when
+- [ ] Test: reject or suspend without a reason gets 422
+- [ ] Test: a move that isn't allowed gets 409 INVALID_VENDOR_TRANSITION
+- [ ] Test: a non-admin gets 403; admins can list applications by status
+
+## TB-46 · KAN-56 · Verified vendors create listings in their approved categories
+
+- Branch: `feat/TB-46-vendor-creates-listings`
+- PR base: `v2`
+- Category: Events · Priority: Must · v2.1
+
+- [ ] Test: a pending vendor gets 403 VENDOR_NOT_VERIFIED
+- [ ] Test: a category outside the approved list gets 422
+- [ ] Test: the listing belongs to the vendor and route and future-start rules still apply
+
+## TB-47 · KAN-57 · Vendors list, edit, delete and add seats to their own listings
+
+- Branch: `feat/TB-47-vendor-manages-own-listings`
+- PR base: `v2`
+- Category: Events · Priority: Must · v2.1
+
+- [ ] Test: another vendor's or a platform listing gets 404 and stays unchanged
+- [ ] Test: changing to an unapproved category gets 422
+- [ ] Test: delete with bookings gets 409 EVENT_HAS_BOOKINGS
+- [ ] Test: the list returns only the vendor's own listings
+
+## TB-48 · KAN-58 · A suspended vendor's listings are hidden and can't be booked
+
+- Branch: `feat/TB-48-suspended-vendor-listings`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2.1
+
+- [ ] Test: hidden from list and search
+- [ ] Test: booking one directly by id gets 404 and takes no seats
+- [ ] Test: an existing booking can still be cancelled
+- [ ] Test: reinstating shows the listings again
+
+## TB-49 · KAN-59 · Vendor sales summary and vendor name on listings
+
+- Branch: `feat/TB-49-vendor-sales-and-name`
+- PR base: `v2`
+- Category: Events · Priority: Must · v2.1
+
+- [ ] Test: sales count only confirmed bookings on the vendor's own listings, including soft-deleted ones
+- [ ] Test: the sales response has no buyer names or emails
+- [ ] Test: a vendor listing shows the business name; platform and imported listings show null
+
+## TB-50 · KAN-60 · Frontend: Sell on Sanchara page
+
+- Branch: `feat/TB-50-sell-on-sanchara-page`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.1
+
+- [ ] Test: the application form is submitted
+- [ ] Test: pending, verified and rejected-with-reason states render
+- [ ] Test: admins don't see the link
+
+## TB-51 · KAN-61 · Frontend: vendor dashboard
+
+- Branch: `feat/TB-51-vendor-dashboard`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.1
+
+- [ ] Test: category options are limited to the approved ones
+- [ ] Test: creating a listing calls the vendor endpoint
+- [ ] Test: sales totals render
+
+## TB-52 · KAN-62 · Frontend: admin vendors tab
+
+- Branch: `feat/TB-52-admin-vendors-tab`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.1
+
+- [ ] Test: the pending queue verifies a vendor
+- [ ] Test: reject asks for a reason
+- [ ] Test: suspend and reinstate appear by status
+
+## TB-53 · KAN-63 · Frontend: accessible category tabs with icons
+
+- Branch: `feat/TB-53-category-tabs-with-icons`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.1
+
+- [ ] Test: five tabs named All, Movies, Trains, Buses, Flights
+- [ ] Test: the selected tab has aria-selected and tabIndex 0, the others -1
+- [ ] Test: arrow keys move focus without changing the URL; Enter selects
+- [ ] Test: each tab controls a labelled tabpanel
+
+## TB-54 · KAN-64 · Frontend: category hero and entrance motion
+
+- Branch: `feat/TB-54-category-hero-and-motion`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.1
+
+- [ ] Test: the heading matches each category
+- [ ] Test: the heading shows while listings load
+- [ ] Test: illustrations are hidden from assistive tech
+- [ ] Test: typing in search doesn't remount the cards; switching category does
+
+## TB-55 · KAN-65 · README and screenshots for vendors and category visuals
+
+- Branch: `docs/TB-55-vendors-readme`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2.1
+
+- [ ] README covers vendors and visuals with screenshots
+- [ ] Test report numbers match a real run

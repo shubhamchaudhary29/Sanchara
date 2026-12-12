@@ -36,6 +36,7 @@ backend/app/
   events/      event CRUD, search, add-seats
   bookings/    book, my bookings, cancel, payment verify
   payments/    gateway protocol, Razorpay adapter, signatures, sweep (expire, reconcile, refund retry)
+  vendors/     vendor applications, admin review, vendor-owned listings, sales
   imports/     catalog sources (TMDB, trains CSV, Duffel, bus sample) and the upsert service
 ```
 
@@ -87,6 +88,9 @@ Every error response has this shape. Unexpected errors return 500 with no stack 
 | 409 | `BOOKING_EXPIRED` | Cancelling a booking that expired unpaid |
 | 409 | `HOLD_EXPIRED` | Paying after the hold expired; the payment is refunded |
 | 400 | `BAD_SIGNATURE` | Payment signature doesn't match the stored order |
+| 403 | `VENDOR_NOT_VERIFIED` | A vendor action by someone who isn't a verified vendor |
+| 409 | `VENDOR_EXISTS` | Applying again while an application or vendor account exists (only a rejected vendor may re-apply) |
+| 409 | `INVALID_VENDOR_TRANSITION` | An admin review move that the vendor's current status doesn't allow |
 | 503 | `PAYMENT_UNAVAILABLE` | Razorpay couldn't create the order; the hold is released |
 | 409 | `PAYMENT_NOT_CAPTURED` | Verify called for a payment Razorpay hasn't captured (auto-capture must be on) |
 | 422 | `VALIDATION_ERROR` | Input that doesn't make sense (bad types, ranges, past dates) |
@@ -184,3 +188,88 @@ Outside data is fetched only by this command, never while serving a request.
 | Buses | Sample routes file in the repo | city names | everything else |
 
 Generated values are deterministic (seeded from the external id), so re-running an import changes nothing.
+
+## v2.1: vendors
+
+A business (a cinema, a bus operator, a travel agent) applies to sell on Sanchara; an admin verifies it; a
+verified vendor then lists and manages its own movies, trains, buses or flights and sees its sales.
+
+**Data.** `vendors`: id, user_id (UNIQUE → users), business_name, contact_phone, categories (`text[]`,
+CHECK subset of movie/train/bus/flight and at least one), status (`pending` / `verified` / `rejected` /
+`suspended`), status_reason, reviewed_by (→ users), reviewed_at, created_at, updated_at.
+`events.vendor_id` (nullable → vendors, ON DELETE RESTRICT): NULL is a platform listing (admin or import).
+`users.role` stays `user` / `admin`; being a vendor is a vendors row, looked up in the database on every
+request, never carried in the token, so a suspension takes effect at once.
+
+**Status moves** (each one conditional `UPDATE ... WHERE status = :expected`, anything else is 409
+`INVALID_VENDOR_TRANSITION`): pending → verified | rejected; verified → suspended; suspended → verified
+(reinstate); rejected → pending (re-apply, same row, reason cleared). Reject and suspend need a reason.
+`reviewed_by` / `reviewed_at` keep the latest review only (no history table).
+
+| Action | Guest | User | Pending or rejected | Verified vendor | Suspended | Admin |
+| --- | --- | --- | --- | --- | --- | --- |
+| Apply | 401 | yes | re-apply only if rejected | 409 | 409 | 403 |
+| GET /api/vendor/me | 401 | 404 | yes | yes | yes | 404 |
+| Create a listing | 401 | 403 | 403 | in approved categories | 403 | yes (platform listing, existing routes) |
+| Edit, delete, add seats | 401 | 403 | 403 | own listings only; others 404 | 403 | any listing (existing routes) |
+| Sales | 401 | 403 | 403 | own, aggregates only | read only | — |
+| Review vendors | 401 | 403 | 403 | 403 | 403 | yes |
+| Book a vendor's listing | 401 | only while the vendor is verified | same | same | same | same |
+
+**Rules.**
+- Ownership is part of every SQL statement (`WHERE id = :e AND vendor_id = :v AND deleted_at IS NULL`);
+  someone else's listing is 404, not 403, so ids can't be probed. `vendor_id` always comes from the
+  database row, never the request body.
+- The category rule is checked on create and on the merged result of an update.
+- Vendor listings use the same validation as admin ones (route, future start, price), `source = 'manual'`
+  and no external id, so imports never touch them. Delete is the same soft delete with the same
+  `EVENT_HAS_BOOKINGS` rule. Nobody can reduce seats.
+- A suspended vendor's listings are hidden from list and search **and** can't be booked by id (the
+  "vendor is verified or there is no vendor" predicate is part of the reserve `UPDATE`). Existing bookings
+  stay valid and can still be cancelled. Reinstating shows the listings again. A rejected vendor has none.
+- Sales are per listing aggregates of confirmed bookings (bookings, tickets, revenue), soft-deleted listings
+  included, and never contain buyer names, emails or booking ids.
+- Listings carry `vendor: {"business_name"}` or null, loaded in the same query.
+- An admin approves an application as submitted (no partial categories). Event codes are unique across all
+  listings, so a taken code is still 409 `EVENT_CODE_TAKEN`.
+- Out of scope: payouts (all money goes to the platform's Razorpay account), vendor staff accounts,
+  documents/KYC, review history.
+
+| Method and path | Who | Success | Errors |
+| --- | --- | --- | --- |
+| POST /api/vendor/application | user | 201 vendor (pending) | 403 (admin), 409 VENDOR_EXISTS, 422 |
+| GET /api/vendor/me | vendor | 200 vendor | 404 |
+| GET /api/vendor/listings | verified vendor | 200 own listings | 403 VENDOR_NOT_VERIFIED |
+| POST /api/vendor/listings | verified vendor | 201 listing | 403 VENDOR_NOT_VERIFIED, 409 EVENT_CODE_TAKEN, 422 |
+| PUT /api/vendor/listings/{id} | verified vendor | 200 listing | 403, 404, 409, 422 |
+| DELETE /api/vendor/listings/{id} | verified vendor | 204 | 403, 404, 409 EVENT_HAS_BOOKINGS |
+| POST /api/vendor/listings/{id}/add-seats | verified vendor | 200 listing | 403, 404, 422 |
+| GET /api/vendor/sales | verified or suspended vendor | 200 per-listing aggregates and totals | 403 |
+| GET /api/admin/vendors?status= | admin | 200 vendors | 403 |
+| POST /api/admin/vendors/{id}/verify, /reject, /suspend, /reinstate | admin | 200 vendor | 403, 404, 409 INVALID_VENDOR_TRANSITION, 422 (reason) |
+
+## v2.1: category visuals
+
+Switching category should feel like a travel site's search widget, built from CSS and inline SVG only
+(no new libraries, no brand assets, original illustrations).
+
+- **Tabs:** a five-column tab bar (All, Movies, Trains, Buses, Flights), icon above the label, a sliding
+  indicator (`translateX`, 250 ms, `cubic-bezier(0.2,0,0,1)`). Proper tablist: roving tabindex, arrow keys,
+  Home/End move focus, Enter/Space selects (manual activation, because selecting refetches), `aria-controls`
+  to a labelled tabpanel, visible focus ring, 44 px targets. Icons are `aria-hidden`.
+- **Hero band** per category, fixed height (no layout shift), rendered while listings load, paper text on:
+
+  | Tab | Background | Headline | Subline |
+  | --- | --- | --- | --- |
+  | All | ink | Where to next? | Movies, trains, buses and flights. Book in a few taps. |
+  | Movies | rose | Catch a show tonight | Pick a showtime, then your seats. |
+  | Trains | saffron-dark | Trains across India | Compare departures and book your seat. |
+  | Buses | mint | Buses, city to city | Choose a route and a travel date. |
+  | Flights | indigo | Fly between cities | Compare fares and departure times. |
+
+  Every pairing passes WCAG AA (saffron itself is too light for text, so trains use saffron-dark).
+  Text enters with opacity and a 6 px rise (220 ms); the illustration slides 12 px (280 ms); the
+  background colour transitions (200 ms).
+- **Cards** enter with opacity and an 8 px rise, 40 ms stagger, first six only, and only when the category
+  changes, never on every search keystroke.
+- All movement uses Tailwind's `motion-safe:` variants, so reduced-motion users get instant swaps.
