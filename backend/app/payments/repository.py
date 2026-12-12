@@ -25,6 +25,12 @@ class PaymentStore(Protocol):
         *,
         now: datetime,
     ) -> Outcome: ...
+    def queue_refund(self, booking_id: uuid.UUID, payment_id: str, amount_paise: int) -> None: ...
+    def unrefunded_payments(self, booking_id: uuid.UUID) -> list[Payment]: ...
+    def pending_refunds(
+        self, *, booking_id: uuid.UUID | None = None, limit: int = 100
+    ) -> list[Refund]: ...
+    def mark_refund_processed(self, refund_id: uuid.UUID, provider_refund_id: str) -> None: ...
 
 
 class PaymentRepository:
@@ -97,3 +103,32 @@ class PaymentRepository:
             select(Refund.id).where(Refund.provider_payment_id == payment_id)
         )
         return "refund" if refunded else "already"
+
+    def unrefunded_payments(self, booking_id: uuid.UUID) -> list[Payment]:
+        """Captured payments for this booking that no refund covers yet."""
+        refunded = select(Refund.provider_payment_id).where(Refund.booking_id == booking_id)
+        return list(
+            self.session.scalars(
+                select(Payment).where(
+                    Payment.booking_id == booking_id,
+                    Payment.provider_payment_id.not_in(refunded),
+                )
+            )
+        )
+
+    def pending_refunds(
+        self, *, booking_id: uuid.UUID | None = None, limit: int = 100
+    ) -> list[Refund]:
+        query = select(Refund).where(Refund.status == "pending").order_by(Refund.created_at)
+        if booking_id is not None:
+            query = query.where(Refund.booking_id == booking_id)
+        return list(self.session.scalars(query.limit(limit)))
+
+    def mark_refund_processed(self, refund_id: uuid.UUID, provider_refund_id: str) -> None:
+        self.session.execute(
+            update(Refund)
+            .where(Refund.id == refund_id, Refund.status == "pending")
+            .values(status="processed", provider_refund_id=provider_refund_id)
+            .execution_options(synchronize_session=False)
+        )
+        self.session.expire_all()

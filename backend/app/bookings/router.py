@@ -12,6 +12,8 @@ from app.events.repository import EventRepository
 from app.payments.checkout import CheckoutService
 from app.payments.dependencies import get_gateway
 from app.payments.gateway import PaymentGateway
+from app.payments.refunds import RefundService
+from app.payments.repository import PaymentRepository
 
 router = APIRouter(prefix="/api", tags=["bookings"])
 
@@ -71,5 +73,15 @@ def my_bookings(
 
 
 @router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
-def cancel_booking(booking_id: uuid.UUID, db: DbSession, user: CurrentUser) -> BookingOut:
-    return BookingOut.model_validate(_service(db).cancel(booking_id=booking_id, user_id=user.id))
+def cancel_booking(
+    booking_id: uuid.UUID,
+    db: DbSession,
+    user: CurrentUser,
+    gateway: Annotated[PaymentGateway | None, Depends(get_gateway)],
+) -> BookingOut:
+    if gateway is None:
+        booking = _service(db).cancel(booking_id=booking_id, user_id=user.id)
+    else:
+        refunds = RefundService(_service(db), PaymentRepository(db), gateway, commit=db.commit)
+        booking = refunds.cancel(booking_id=booking_id, user_id=user.id)
+    return BookingOut.model_validate(booking)

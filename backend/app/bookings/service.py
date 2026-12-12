@@ -115,6 +115,16 @@ class BookingService:
             return ForbiddenError("You can only cancel your own bookings.")
         if booking.status == "cancelled":
             return ConflictError("This booking is already cancelled.", code="ALREADY_CANCELLED")
+        if booking.status == "pending_payment":
+            return ConflictError(
+                "This booking isn't paid yet. If you don't pay, it expires on its own.",
+                code="PAYMENT_PENDING",
+            )
+        if booking.status == "expired":
+            return ConflictError(
+                "This booking expired before it was paid, so there's nothing to cancel.",
+                code="BOOKING_EXPIRED",
+            )
         return ConflictError(
             "This event has already started, so the booking can't be cancelled.",
             code="EVENT_STARTED",
