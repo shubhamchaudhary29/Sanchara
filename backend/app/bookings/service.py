@@ -133,7 +133,7 @@ class BookingService:
 
     def _why_refused(self, event_id: uuid.UUID, tickets: int, now: datetime) -> Exception:
         """The atomic reservation took nothing; work out which rule stopped it."""
-        event = self.events.get_active(event_id)
+        event = self.events.get_listed(event_id)
         if event is None:
             return NotFoundError("Event not found.")
         if event.starts_at <= now:
