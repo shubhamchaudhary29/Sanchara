@@ -85,18 +85,17 @@ class EventRepository:
         self, *, now: datetime, filters: EventFilters, limit: int, offset: int
     ) -> tuple[list[Event], int]:
         query = self._upcoming(now)
-        if filters.q:
-            query = query.where(Event.name.ilike(f"%{_escape_like(filters.q)}%", escape="\\"))
-        if filters.venue:
-            query = query.where(Event.venue.ilike(f"%{_escape_like(filters.venue)}%", escape="\\"))
-        if filters.category:
-            query = query.where(Event.category == filters.category)
-        for column, value in (
+        text_filters = (
+            (Event.name, filters.q),
+            (Event.venue, filters.venue),
             (Event.origin, filters.origin),
             (Event.destination, filters.destination),
-        ):
+        )
+        for column, value in text_filters:
             if value:
-                query = query.where(column.ilike(f"%{_escape_like(value)}%", escape="\\"))
+                query = query.where(_contains(column, value))
+        if filters.category:
+            query = query.where(Event.category == filters.category)
         if filters.on_date:
             day = datetime.combine(filters.on_date, datetime.min.time(), tzinfo=IST)
             query = query.where(Event.starts_at >= day, Event.starts_at < day + timedelta(days=1))
@@ -167,6 +166,11 @@ def _reserve_seats_statement(event_id: uuid.UUID, tickets: int, now: datetime):
         .returning(Event.ticket_price)
         .execution_options(synchronize_session=False)
     )
+
+
+def _contains(column, value: str):
+    """Case-insensitive partial match, with the user's text taken literally."""
+    return column.ilike(f"%{_escape_like(value)}%", escape="\\")
 
 
 def _escape_like(text: str) -> str:
