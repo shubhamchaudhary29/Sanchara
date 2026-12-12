@@ -112,7 +112,7 @@ def test_two_parallel_cancels_return_the_seats_only_once(engine, committed_db) -
             code="CANCEL-1",
             name="Show",
             venue="Hall",
-            category="concert",
+            category="movie",
             starts_at=datetime.now(UTC) + timedelta(days=1),
             ticket_price=Decimal("100.00"),
             seats_available=6,

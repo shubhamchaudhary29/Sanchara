@@ -31,10 +31,10 @@ def test_search_by_venue(client: TestClient, user_headers: dict, make_event) -> 
 
 
 def test_search_by_category(client: TestClient, user_headers: dict, make_event) -> None:
-    make_event(name="Gig", category="concert")
-    make_event(name="Match", category="sports")
+    make_event(name="Gig", category="movie")
+    make_event(name="Match", category="bus")
 
-    assert names(client, user_headers, "category=sports") == ["Match"]
+    assert names(client, user_headers, "category=bus") == ["Match"]
 
 
 def test_search_by_date_range_uses_ist_calendar_days(
@@ -62,11 +62,11 @@ def test_search_by_price_range_is_inclusive(
 
 
 def test_filters_combine_with_and(client: TestClient, user_headers: dict, make_event) -> None:
-    make_event(name="Delhi concert", venue="Delhi", category="concert")
-    make_event(name="Delhi match", venue="Delhi", category="sports")
-    make_event(name="Mumbai concert", venue="Mumbai", category="concert")
+    make_event(name="Delhi concert", venue="Delhi", category="movie")
+    make_event(name="Delhi match", venue="Delhi", category="bus")
+    make_event(name="Mumbai concert", venue="Mumbai", category="movie")
 
-    assert names(client, user_headers, "venue=delhi&category=concert") == ["Delhi concert"]
+    assert names(client, user_headers, "venue=delhi&category=movie") == ["Delhi concert"]
 
 
 def test_search_never_returns_past_or_deleted_events(

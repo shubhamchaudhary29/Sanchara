@@ -43,7 +43,7 @@ def seed(factory, seats: int) -> tuple[list, object]:
             code="RUSH-1",
             name="Tatkal rush",
             venue="Hall",
-            category="concert",
+            category="movie",
             starts_at=datetime.now(UTC) + timedelta(days=1),
             ticket_price=Decimal("100.00"),
             seats_available=seats,
