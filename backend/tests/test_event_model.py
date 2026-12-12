@@ -18,7 +18,7 @@ INSERT = text(
 )
 
 
-def insert(db: Session, *, code="EV-1", category="concert", price=100, seats=10) -> None:
+def insert(db: Session, *, code="EV-1", category="movie", price=100, seats=10) -> None:
     db.execute(INSERT, {"code": code, "category": category, "price": price, "seats": seats})
 
 
@@ -28,7 +28,7 @@ def test_an_event_round_trips_with_exact_money_and_utc_time(db_session: Session)
         code="CP-DEL",
         name="Coldplay Live",
         venue="JLN Stadium",
-        category="concert",
+        category="movie",
         starts_at=starts,
         ticket_price=Decimal("2499.50"),
         seats_available=500,

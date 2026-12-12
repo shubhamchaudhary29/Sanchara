@@ -1,7 +1,8 @@
 """Fill an empty database with demo data. Usage: python -m app.seed_demo
 
 Creates an admin (admin@sanchara.dev / admin12345), a user (asha@sanchara.dev / asha12345),
-a spread of upcoming events and a few bookings. Does nothing if events already exist.
+upcoming movies, trains, buses and flights, and a few bookings. Does nothing if events
+already exist.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -19,46 +20,54 @@ from app.events.models import Event
 from app.events.repository import EventRepository
 from app.seed_admin import seed_admin
 
+# code, name, venue, category, days ahead, departure hour (IST), price, seats, route
+# route is (origin, destination, hours long, operator) for transport and None for movies.
 EVENTS = [
-    ("CP-DEL-27", "Coldplay: Music of the Spheres", "JLN Stadium, Delhi", "concert", 9, 4500, 1200),
-    ("ARJ-MUM-27", "Arijit Singh Live", "NSCI Dome, Mumbai", "concert", 15, 2999, 6),
+    ("MOV-PVR-27", "Dhurandhar", "PVR Select Citywalk, Delhi", "movie", 2, 19, 350, 120, None),
+    ("MOV-INX-27", "Ikkis", "INOX Nariman Point, Mumbai", "movie", 4, 21, 280, 6, None),
     (
-        "PYC-BLR-27",
-        "PyCon India",
-        "NIMHANS Convention Centre, Bengaluru",
-        "conference",
-        21,
-        1500,
-        350,
-    ),
-    ("IPL-FIN-27", "IPL Final", "Narendra Modi Stadium, Ahmedabad", "sports", 30, 3500, 0),
-    (
-        "MUG-DEL-27",
-        "Mughal-e-Azam: The Musical",
-        "Kamani Auditorium, Delhi",
-        "theatre",
-        12,
-        1800,
-        85,
-    ),
-    (
-        "ISL-KOC-27",
-        "ISL: Kerala Blasters vs Bengaluru FC",
-        "JLN Stadium, Kochi",
-        "sports",
+        "TRN-12951-27",
+        "12951 Mumbai Rajdhani",
+        "New Delhi (NDLS)",
+        "train",
         6,
-        650,
-        2400,
+        17,
+        3200,
+        400,
+        ("New Delhi", "Mumbai Central", 16, "Indian Railways"),
     ),
-    ("DSUM-HYD-27", "DevSummit Hyderabad", "HICC, Hyderabad", "conference", 40, 999, 500),
     (
-        "ZKR-PUN-27",
-        "Zakir Khan: Papa Yaar",
-        "Balgandharva Rangmandir, Pune",
-        "theatre",
-        18,
-        1200,
+        "TRN-12002-27",
+        "12002 Bhopal Shatabdi",
+        "New Delhi (NDLS)",
+        "train",
+        3,
+        6,
+        1400,
+        0,
+        ("New Delhi", "Bhopal", 8, "Indian Railways"),
+    ),
+    (
+        "BUS-DLJP-27",
+        "Delhi to Jaipur Volvo",
+        "Kashmere Gate ISBT, Delhi",
+        "bus",
+        5,
+        23,
+        899,
+        40,
+        ("Delhi", "Jaipur", 6, "RSRTC"),
+    ),
+    (
+        "FLT-6E2134-27",
+        "6E 2134 Delhi to Bengaluru",
+        "Indira Gandhi International (DEL)",
+        "flight",
         9,
+        8,
+        5600,
+        9,
+        ("Delhi", "Bengaluru", 3, "IndiGo"),
     ),
 ]
 
@@ -73,24 +82,31 @@ def seed(session: Session) -> None:
         name="Asha Verma", email="asha@sanchara.dev", password_hash=hash_password("asha12345")
     )
     now = datetime.now(UTC).replace(minute=30, second=0, microsecond=0)
-    for code, name, venue, category, days, price, seats in EVENTS:
+    for code, name, venue, category, days, hour, price, seats, route in EVENTS:
+        # IST is UTC+5:30, so h:00 IST is (h-6):30 UTC; `now` is already at minute 30.
+        starts = (now + timedelta(days=days)).replace(hour=(hour - 6) % 24)
+        origin, destination, hours, operator = route or (None, None, None, None)
         session.add(
             Event(
                 code=code,
                 name=name,
                 venue=venue,
                 category=category,
-                starts_at=(now + timedelta(days=days)).replace(hour=13),
+                starts_at=starts,
                 ticket_price=Decimal(price),
                 seats_available=seats,
+                origin=origin,
+                destination=destination,
+                arrives_at=starts + timedelta(hours=hours) if route else None,
+                operator=operator,
             )
         )
     session.flush()
     bookings = BookingService(EventRepository(session), BookingRepository(session))
     by_code = {e.code: e for e in session.scalars(select(Event))}
-    bookings.book(user_id=asha.id, event_id=by_code["CP-DEL-27"].id, tickets=2)
-    bookings.book(user_id=asha.id, event_id=by_code["PYC-BLR-27"].id, tickets=1)
-    cancelled, _ = bookings.book(user_id=asha.id, event_id=by_code["MUG-DEL-27"].id, tickets=3)
+    bookings.book(user_id=asha.id, event_id=by_code["TRN-12951-27"].id, tickets=2)
+    bookings.book(user_id=asha.id, event_id=by_code["MOV-PVR-27"].id, tickets=3)
+    cancelled, _ = bookings.book(user_id=asha.id, event_id=by_code["BUS-DLJP-27"].id, tickets=1)
     bookings.cancel(booking_id=cancelled.id, user_id=asha.id)
     print("Demo data ready: admin@sanchara.dev / admin12345, asha@sanchara.dev / asha12345")
 

@@ -70,7 +70,7 @@ def test_two_parallel_requests_with_the_same_key_create_one_booking(engine, comm
             code="IDEM-1",
             name="Show",
             venue="Hall",
-            category="concert",
+            category="movie",
             starts_at=datetime.now(UTC) + timedelta(days=1),
             ticket_price=Decimal("100.00"),
             seats_available=10,

@@ -116,6 +116,29 @@ def user_headers(make_user) -> dict[str, str]:
     return make_user("user")[1]
 
 
+TRANSPORT = ("train", "bus", "flight")
+
+
+def route_payload(category: str = "train", **overrides) -> dict:
+    """A valid create body for a train, bus or flight: departure in a week, five hours long."""
+    from datetime import UTC, datetime, timedelta
+
+    departs = datetime.now(UTC) + timedelta(days=7)
+    body = event_payload(
+        code=f"{category.upper()}-12951",
+        name="Mumbai Rajdhani",
+        venue="New Delhi (NDLS)",
+        category=category,
+        starts_at=departs.isoformat(),
+        origin="New Delhi",
+        destination="Mumbai Central",
+        arrives_at=(departs + timedelta(hours=16)).isoformat(),
+        operator="Indian Railways",
+    )
+    body.update(overrides)
+    return body
+
+
 def event_payload(**overrides) -> dict:
     """A valid create-event body, one week from now."""
     from datetime import UTC, datetime, timedelta
@@ -124,7 +147,7 @@ def event_payload(**overrides) -> dict:
         "code": "CP-DEL-2026",
         "name": "Coldplay Live",
         "venue": "JLN Stadium, Delhi",
-        "category": "concert",
+        "category": "movie",
         "starts_at": (datetime.now(UTC) + timedelta(days=7)).isoformat(),
         "ticket_price": "2500.00",
         "seats_available": 500,
@@ -147,12 +170,17 @@ def make_event(db_session: Session):
             "code": f"EV-{uuid.uuid4().hex[:8]}",
             "name": "Test Event",
             "venue": "Test Hall",
-            "category": "concert",
+            "category": "movie",
             "starts_at": datetime.now(UTC) + timedelta(days=days),
             "ticket_price": Decimal("500.00"),
             "seats_available": seats,
         }
         values.update(fields)
+        if values["category"] in TRANSPORT and "origin" not in fields:
+            # Transport rows need a route; give them a plausible one unless the test sets its own.
+            values["origin"] = "New Delhi"
+            values["destination"] = "Jaipur"
+            values["arrives_at"] = values["starts_at"] + timedelta(hours=5)
         event = Event(**values)
         db_session.add(event)
         db_session.flush()

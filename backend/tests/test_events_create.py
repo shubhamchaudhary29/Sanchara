@@ -14,7 +14,7 @@ def test_admin_creates_an_event(client: TestClient, admin_headers: dict) -> None
     event = response.json()
     assert event["id"]
     assert event["code"] == "CP-DEL-2026"
-    assert event["category"] == "concert"
+    assert event["category"] == "movie"
     assert event["ticket_price"] == "2500.00"
     assert event["seats_available"] == 500
     assert event["can_book"] is True

@@ -3,9 +3,10 @@
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from app.core.errors import ConflictError, DomainValidationError, NotFoundError
-from app.events.models import Event
+from app.events.models import TRANSPORT, Event
 from app.events.repository import EventStore
 from app.events.schemas import EventCreate, EventFilters, EventUpdate
 
@@ -28,9 +29,29 @@ class EventService:
                 details=[{"field": "starts_at", "message": "Must be in the future."}],
             )
 
+    @staticmethod
+    def _require_valid_route(event: Event | SimpleNamespace) -> None:
+        """Train, bus and flight need a route that arrives after it departs; movies have none."""
+        route = (event.origin, event.destination, event.arrives_at)
+        problems = []
+        if event.category in TRANSPORT:
+            for field, value in zip(("origin", "destination", "arrives_at"), route, strict=True):
+                if value is None:
+                    message = f"Required for a {event.category}."
+                    problems.append({"field": field, "message": message})
+            if event.arrives_at is not None and event.arrives_at <= event.starts_at:
+                problems.append({"field": "arrives_at", "message": "Must be after starts_at."})
+        else:
+            for field, value in zip(("origin", "destination", "arrives_at"), route, strict=True):
+                if value is not None:
+                    problems.append({"field": field, "message": "A movie has no route."})
+        if problems:
+            raise DomainValidationError("The route doesn't match the category.", details=problems)
+
     def create(self, data: EventCreate) -> Event:
         self._require_future(data.starts_at)
         event = Event(**data.model_dump())
+        self._require_valid_route(event)
         event.code = event.code.strip()
         return self.events.add(event)
 
@@ -53,6 +74,10 @@ class EventService:
             self._require_future(changes["starts_at"])
         if "code" in changes:
             changes["code"] = changes["code"].strip()
+        # Check the combined result before touching the tracked row.
+        fields = ("category", "starts_at", "origin", "destination", "arrives_at")
+        merged = SimpleNamespace(**{f: changes.get(f, getattr(event, f)) for f in fields})
+        self._require_valid_route(merged)
         for field, value in changes.items():
             setattr(event, field, value)
         return self.events.save(event)
