@@ -20,6 +20,7 @@ class FakeGateway:
         self.fail_orders = False
         self.fail_refunds = False
         self.on_create_order: Callable[[str], None] | None = None
+        self.fetched_orders: list[str] = []
 
     def create_order(self, *, amount_paise: int, receipt: str) -> str:
         if self.on_create_order:
@@ -44,15 +45,18 @@ class FakeGateway:
         return payment_id, signature
 
     def fetch_order_payments(self, order_id: str) -> list[GatewayPayment]:
+        self.fetched_orders.append(order_id)
         return list(self.payments.get(order_id, []))
 
     def refund(self, *, payment_id: str, amount_paise: int) -> str:
         if self.fail_refunds:
             raise GatewayError("Couldn't reach Razorpay: timed out")
-        if self.refunds.get(payment_id):
+        if any(r.status != "failed" for r in self.refunds.get(payment_id, [])):
             raise GatewayError("Razorpay answered 400: The payment has been fully refunded already")
         refund_id = f"rfnd_{next(self._ids)}"
-        self.refunds[payment_id] = [GatewayRefund(refund_id, amount_paise, "processed")]
+        self.refunds.setdefault(payment_id, []).append(
+            GatewayRefund(refund_id, amount_paise, "processed")
+        )
         return refund_id
 
     def list_refunds(self, payment_id: str) -> list[GatewayRefund]:
