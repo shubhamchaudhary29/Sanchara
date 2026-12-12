@@ -17,6 +17,10 @@ class DuplicateIdempotencyKey(Exception):
     """Another request already created a booking with this user's key."""
 
 
+class DuplicatePendingHold(Exception):
+    """This user already holds an unpaid booking for this event."""
+
+
 class BookingStore(Protocol):
     def add(self, booking: Booking) -> Booking: ...
     def get_by_key(self, user_id: uuid.UUID, key: str) -> Booking | None: ...
@@ -30,6 +34,8 @@ class BookingStore(Protocol):
         self, booking_id: uuid.UUID, user_id: uuid.UUID, *, now: datetime
     ) -> tuple[int, uuid.UUID] | None: ...
     def release_seats(self, event_id: uuid.UUID, seats: int) -> None: ...
+    def expire_hold(self, booking_id: uuid.UUID) -> bool: ...
+    def attach_order(self, booking_id: uuid.UUID, order_id: str) -> None: ...
 
 
 class BookingRepository:
@@ -47,6 +53,8 @@ class BookingRepository:
         except IntegrityError as exc:
             if "uq_bookings_user_idempotency_key" in str(exc.orig):
                 raise DuplicateIdempotencyKey from exc
+            if "uq_bookings_one_pending_per_user_event" in str(exc.orig):
+                raise DuplicatePendingHold from exc
             raise
         self.session.refresh(booking)
         return booking
@@ -115,6 +123,30 @@ class BookingRepository:
             update(Event)
             .where(Event.id == event_id)
             .values(seats_available=Event.seats_available + seats)
+            .execution_options(synchronize_session=False)
+        )
+        self.session.expire_all()
+
+    def expire_hold(self, booking_id: uuid.UUID) -> bool:
+        """Give up an unpaid hold now: mark it expired and return its seats, exactly once."""
+        row = self.session.execute(
+            update(Booking)
+            .where(Booking.id == booking_id, Booking.status == "pending_payment")
+            .values(status="expired")
+            .returning(Booking.tickets, Booking.event_id)
+            .execution_options(synchronize_session=False)
+        ).first()
+        if row is None:
+            return False
+        self.release_seats(row.event_id, row.tickets)
+        return True
+
+    def attach_order(self, booking_id: uuid.UUID, order_id: str) -> None:
+        """Store the order id once; a booking never switches to another order."""
+        self.session.execute(
+            update(Booking)
+            .where(Booking.id == booking_id, Booking.provider_order_id.is_(None))
+            .values(provider_order_id=order_id)
             .execution_options(synchronize_session=False)
         )
         self.session.expire_all()

@@ -1,14 +1,17 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Query, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 
 from app.auth.dependencies import CurrentUser
 from app.bookings.repository import BookingRepository
-from app.bookings.schemas import BookingOut, BookRequest, MyBookingOut, MyBookingPage
+from app.bookings.schemas import BookingOut, BookRequest, MyBookingOut, MyBookingPage, PaymentOut
 from app.bookings.service import BookingService
 from app.core.db import DbSession
 from app.events.repository import EventRepository
+from app.payments.checkout import CheckoutService
+from app.payments.dependencies import get_gateway
+from app.payments.gateway import PaymentGateway
 
 router = APIRouter(prefix="/api", tags=["bookings"])
 
@@ -29,14 +32,26 @@ def book_tickets(
     db: DbSession,
     user: CurrentUser,
     response: Response,
+    gateway: Annotated[PaymentGateway | None, Depends(get_gateway)],
     idempotency_key: Annotated[str | None, Header(max_length=100)] = None,
 ) -> BookingOut:
-    booking, created = _service(db).book(
-        user_id=user.id, event_id=event_id, tickets=body.tickets, idempotency_key=idempotency_key
-    )
+    request = {
+        "user_id": user.id,
+        "event_id": event_id,
+        "tickets": body.tickets,
+        "idempotency_key": idempotency_key,
+    }
+    payment = None
+    if gateway is None:
+        booking, created = _service(db).book(**request)
+    else:
+        checkout = CheckoutService(_service(db), BookingRepository(db), gateway, commit=db.commit)
+        booking, created, payment = checkout.book(**request)
     if not created:
         response.status_code = status.HTTP_200_OK
-    return BookingOut.model_validate(booking)
+    out = BookingOut.model_validate(booking)
+    out.payment = payment and PaymentOut.model_validate(payment)
+    return out
 
 
 @router.get("/bookings/me", response_model=MyBookingPage)
