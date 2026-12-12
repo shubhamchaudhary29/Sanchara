@@ -30,9 +30,14 @@ export function seatsLabel(seats: number): string {
   return `${seats} seats left`
 }
 
+/** "5:00 pm" in the viewer's own time zone. */
+export function formatTime(iso: string): string {
+  return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
+}
+
 export const categoryLabel: Record<string, string> = {
-  concert: 'Concert',
-  conference: 'Conference',
-  sports: 'Sports',
-  theatre: 'Theatre',
+  movie: 'Movie',
+  train: 'Train',
+  bus: 'Bus',
+  flight: 'Flight',
 }

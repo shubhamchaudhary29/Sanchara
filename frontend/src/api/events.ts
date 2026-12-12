@@ -1,7 +1,9 @@
 import { api } from '.'
 import type { Event, Page } from './types'
 
-export const FILTER_KEYS = ['q', 'venue', 'category', 'from', 'to', 'min_price', 'max_price'] as const
+export const FILTER_KEYS = [
+  'q', 'venue', 'category', 'origin', 'destination', 'date', 'from', 'to', 'min_price', 'max_price',
+] as const
 
 /** Plain list when no filter is set, the search endpoint otherwise. */
 export function fetchEvents(params: URLSearchParams): Promise<Page<Event>> {

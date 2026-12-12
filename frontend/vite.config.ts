@@ -2,6 +2,9 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
+// Tests read times as an Indian user would, whatever the machine's own time zone.
+process.env.TZ = 'Asia/Kolkata'
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   test: {

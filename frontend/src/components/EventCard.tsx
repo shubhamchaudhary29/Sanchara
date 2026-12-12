@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import type { Event } from '../api/types'
-import { categoryLabel, formatDateTime, formatPrice, seatsLabel } from '../lib/format'
+import { categoryLabel, formatDateTime, formatPrice, formatTime, seatsLabel } from '../lib/format'
 
 const categoryTone: Record<string, string> = {
-  concert: 'bg-saffron/10 text-saffron-dark',
-  conference: 'bg-indigo/10 text-indigo',
-  sports: 'bg-mint/10 text-mint',
-  theatre: 'bg-rose/10 text-rose',
+  movie: 'bg-rose/10 text-rose',
+  train: 'bg-saffron/10 text-saffron-dark',
+  bus: 'bg-mint/10 text-mint',
+  flight: 'bg-indigo/10 text-indigo',
 }
 
 export default function EventCard({ event, action }: { event: Event; action?: ReactNode }) {
@@ -37,12 +37,24 @@ export default function EventCard({ event, action }: { event: Event; action?: Re
               {categoryLabel[event.category]}
             </span>
             <h2 className="mt-2 truncate text-xl font-bold">{event.name}</h2>
+            {event.origin && event.destination ? (
+              <p className="truncate text-sm font-semibold">{`${event.origin} → ${event.destination}`}</p>
+            ) : null}
             <p className="truncate text-sm text-ink-soft">{event.venue}</p>
+            {event.operator && <p className="truncate text-xs text-ink-soft">{event.operator}</p>}
           </div>
           <p className="shrink-0 font-display text-xl font-bold">{formatPrice(event.ticket_price)}</p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span className="text-ink-soft">{formatDateTime(event.starts_at)}</span>
+          {event.arrives_at ? (
+            <span className="flex flex-wrap gap-x-3 text-ink-soft">
+              <span>{formatDateTime(event.starts_at).replace(/, [^,]*$/, '')}</span>
+              <span>Departs <strong className="text-ink">{formatTime(event.starts_at)}</strong></span>
+              <span>Arrives <strong className="text-ink">{formatTime(event.arrives_at)}</strong></span>
+            </span>
+          ) : (
+            <span className="text-ink-soft">{formatDateTime(event.starts_at)}</span>
+          )}
           {/* When a Book button is shown it already says "Sold out", so don't repeat it. */}
           {!(soldOut && action) && (
             <span className={`font-semibold ${soldOut ? 'text-rose' : low ? 'text-saffron-dark' : 'text-mint'}`}>

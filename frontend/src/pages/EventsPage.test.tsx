@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { logInAs, renderAt } from '../test/utils'
-import { makeEvent, page } from '../test/fixtures'
+import { makeEvent, makeTrip, page } from '../test/fixtures'
 import EventsPage from './EventsPage'
 
 const routes = <Route path="/" element={<EventsPage />} />
@@ -61,30 +61,70 @@ describe('EventsPage', () => {
     })
   })
 
-  it('filters by category', async () => {
+  it('has a tab per category and picking one filters the list', async () => {
     const fetch = serve(() => ({ body: page([]) }))
     renderAt('/', routes)
     await screen.findByText(/no events/i)
 
-    await userEvent.setup().selectOptions(screen.getByLabelText(/category/i), 'sports')
+    const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
+    expect(tabs).toEqual(['All', 'Movies', 'Trains', 'Buses', 'Flights'])
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Trains' }))
 
     await waitFor(() => {
       const last = urls(fetch).at(-1)!
       expect(last.pathname).toBe('/api/events/search')
-      expect(last.searchParams.get('category')).toBe('sports')
+      expect(last.searchParams.get('category')).toBe('train')
     })
+    expect(screen.getByRole('tab', { name: 'Trains' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('restores filters from the URL on load', async () => {
+  it('restores the tab and filters from the URL on load', async () => {
     const fetch = serve(() => ({ body: page([]) }))
-    renderAt('/?category=theatre&min_price=500', routes)
+    renderAt('/?category=flight&min_price=500', routes)
 
     await screen.findByText(/no events/i)
     const first = urls(fetch)[0]
     expect(first.pathname).toBe('/api/events/search')
-    expect(first.searchParams.get('category')).toBe('theatre')
+    expect(first.searchParams.get('category')).toBe('flight')
     expect(first.searchParams.get('min_price')).toBe('500')
-    expect(screen.getByLabelText(/category/i)).toHaveValue('theatre')
+    expect(screen.getByRole('tab', { name: 'Flights' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('shows a train with its route, departure and arrival', async () => {
+    serve(() => ({ body: page([makeTrip()]) }))
+    renderAt('/?category=train', routes)
+
+    const card = await screen.findByRole('article', { name: /mumbai rajdhani/i })
+    expect(within(card).getByText('New Delhi → Mumbai Central')).toBeInTheDocument()
+    expect(within(card).getByText(/departs/i)).toHaveTextContent('5:00 pm')
+    expect(within(card).getByText(/arrives/i)).toHaveTextContent('9:00 am')
+    expect(within(card).getByText('Indian Railways')).toBeInTheDocument()
+  })
+
+  it('searches trips by origin, destination and travel date', async () => {
+    const fetch = serve(() => ({ body: page([]) }))
+    const user = userEvent.setup()
+    renderAt('/?category=bus', routes)
+    await screen.findByText(/no events/i)
+
+    await user.type(screen.getByLabelText(/leaving from/i), 'delhi')
+    await user.type(screen.getByLabelText(/going to/i), 'jaipur')
+    await user.type(screen.getByLabelText(/travel date/i), '2027-01-28')
+
+    await waitFor(() => {
+      const last = urls(fetch).at(-1)!
+      expect(last.searchParams.get('origin')).toBe('delhi')
+      expect(last.searchParams.get('destination')).toBe('jaipur')
+      expect(last.searchParams.get('date')).toBe('2027-01-28')
+    })
+  })
+
+  it('only shows route search on trip tabs', async () => {
+    serve(() => ({ body: page([]) }))
+    renderAt('/?category=movie', routes)
+    await screen.findByText(/no events/i)
+
+    expect(screen.queryByLabelText(/leaving from/i)).not.toBeInTheDocument()
   })
 
   it('explains when nothing matches', async () => {

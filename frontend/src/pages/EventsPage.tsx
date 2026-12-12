@@ -17,8 +17,8 @@ export default function EventsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-4xl font-bold">Upcoming events</h1>
-        <p className="mt-1 text-ink-soft">Concerts, conferences, matches and plays. Book in a few taps.</p>
+        <h1 className="text-4xl font-bold">Where to next?</h1>
+        <p className="mt-1 text-ink-soft">Movies, trains, buses and flights. Book in a few taps.</p>
       </div>
 
       <EventFilters params={params} setParams={setParams} />

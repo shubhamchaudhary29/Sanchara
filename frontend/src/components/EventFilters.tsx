@@ -52,50 +52,92 @@ function DebouncedInput({ name, label, params, setParams, type = 'text', ...rest
   )
 }
 
+const TABS = [
+  ['', 'All'],
+  ['movie', 'Movies'],
+  ['train', 'Trains'],
+  ['bus', 'Buses'],
+  ['flight', 'Flights'],
+] as const
+
+export function CategoryTabs({ params, setParams }: Props) {
+  const current = params.get('category') ?? ''
+  return (
+    <div role="tablist" aria-label="Category" className="flex flex-wrap gap-2">
+      {TABS.map(([value, label]) => {
+        const selected = current === value
+        return (
+          <button
+            key={label}
+            role="tab"
+            type="button"
+            aria-selected={selected}
+            onClick={() => setParam(setParams, 'category', value)}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+              selected ? 'bg-ink text-paper' : 'border border-line bg-card text-ink-soft hover:border-saffron'
+            }`}
+          >
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const TRIP_TABS = ['train', 'bus', 'flight']
+
 export default function EventFilters({ params, setParams }: Props) {
-  const hasFilters = [...params.keys()].length > 0
+  const category = params.get('category') ?? ''
+  const trips = TRIP_TABS.includes(category)
+  const hasFilters = [...params.keys()].some((key) => key !== 'category')
+
+  function clear() {
+    setParams(category ? new URLSearchParams({ category }) : new URLSearchParams(), { replace: true })
+  }
 
   return (
-    <section className="rounded-3xl border border-line bg-card p-4 sm:p-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section className="space-y-4 rounded-3xl border border-line bg-card p-4 sm:p-5">
+      <CategoryTabs params={params} setParams={setParams} />
+      {/* key: the route inputs start fresh when the tab changes */}
+      <div key={category} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2">
-          <DebouncedInput name="q" label="Search events" type="search" placeholder="Artist, show or conference"
+          <DebouncedInput name="q" label="Search" type="search"
+            placeholder={trips ? 'Train, bus or flight name' : 'Movie, train, bus or flight'}
             params={params} setParams={setParams} />
         </div>
-        <DebouncedInput name="venue" label="Venue" placeholder="City or venue" params={params} setParams={setParams} />
-        <label className="block space-y-1">
-          <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Category</span>
-          <select
-            aria-label="Category"
-            value={params.get('category') ?? ''}
-            onChange={(e) => setParam(setParams, 'category', e.target.value)}
-            className={inputClass}
-          >
-            <option value="">All categories</option>
-            <option value="concert">Concerts</option>
-            <option value="conference">Conferences</option>
-            <option value="sports">Sports</option>
-            <option value="theatre">Theatre</option>
-          </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">From</span>
-          <input type="date" aria-label="From" value={params.get('from') ?? ''} className={inputClass}
-            onChange={(e) => setParam(setParams, 'from', e.target.value)} />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">To</span>
-          <input type="date" aria-label="To" value={params.get('to') ?? ''} className={inputClass}
-            onChange={(e) => setParam(setParams, 'to', e.target.value)} />
-        </label>
+        {trips ? (
+          <>
+            <DebouncedInput name="origin" label="Leaving from" placeholder="City or station"
+              params={params} setParams={setParams} />
+            <DebouncedInput name="destination" label="Going to" placeholder="City or station"
+              params={params} setParams={setParams} />
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Travel date</span>
+              <input type="date" aria-label="Travel date" value={params.get('date') ?? ''} className={inputClass}
+                onChange={(e) => setParam(setParams, 'date', e.target.value)} />
+            </label>
+          </>
+        ) : (
+          <>
+            <DebouncedInput name="venue" label="Venue" placeholder="City or cinema" params={params} setParams={setParams} />
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">From</span>
+              <input type="date" aria-label="From" value={params.get('from') ?? ''} className={inputClass}
+                onChange={(e) => setParam(setParams, 'from', e.target.value)} />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold uppercase tracking-wider text-ink-soft">To</span>
+              <input type="date" aria-label="To" value={params.get('to') ?? ''} className={inputClass}
+                onChange={(e) => setParam(setParams, 'to', e.target.value)} />
+            </label>
+          </>
+        )}
         <DebouncedInput name="min_price" label="Min price (₹)" type="number" min={0} params={params} setParams={setParams} />
         <DebouncedInput name="max_price" label="Max price (₹)" type="number" min={0} params={params} setParams={setParams} />
       </div>
       {hasFilters && (
-        <button
-          onClick={() => setParams(new URLSearchParams(), { replace: true })}
-          className="mt-3 text-sm font-semibold text-saffron hover:underline"
-        >
+        <button onClick={clear} className="text-sm font-semibold text-saffron hover:underline">
           Clear filters
         </button>
       )}
