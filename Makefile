@@ -1,4 +1,4 @@
-.PHONY: db install test lint format run migrate seed import web web-test
+.PHONY: db install test lint format run migrate seed import sweep web web-test
 
 db:
 	docker compose up -d --wait db
@@ -23,6 +23,10 @@ run:
 
 seed:
 	cd backend && python -m app.seed_demo
+
+# Expire unpaid holds (run it every minute or so when payments are on)
+sweep:
+	cd backend && python -m app.payments.sweep
 
 # make import SOURCE=bus_sample
 import:
