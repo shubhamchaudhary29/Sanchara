@@ -104,7 +104,9 @@ def test_a_retry_finds_a_refund_razorpay_already_made_and_doesnt_refund_twice(
     gateway.fail_refunds = True
     cancel(pay_client, user_headers, booking)
     # The refund call did reach Razorpay, but the answer was lost on the way back.
-    gateway.refunds[payment_id] = [GatewayRefund("rfnd_lost_reply", 50000, "processed")]
+    gateway.refunds[payment_id] = [
+        GatewayRefund("rfnd_lost_reply", booking["amount_paise"], "processed")
+    ]
     gateway.fail_refunds = False
 
     process_pending_refunds(db_session, gateway)
