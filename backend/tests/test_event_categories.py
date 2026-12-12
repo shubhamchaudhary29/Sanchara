@@ -177,3 +177,25 @@ def test_database_rejects_the_same_external_listing_twice(db_session: Session) -
 def test_manual_listings_may_all_have_no_external_id(db_session: Session) -> None:
     insert(db_session, code="A")
     insert(db_session, code="B")
+
+
+def test_turning_a_trip_into_a_movie_clears_its_route(
+    client: TestClient, admin_headers: dict
+) -> None:
+    bus = client.post("/api/events", json=route_payload("bus"), headers=admin_headers).json()
+
+    response = client.put(
+        f"/api/events/{bus['id']}",
+        json={
+            "category": "movie",
+            "origin": None,
+            "destination": None,
+            "arrives_at": None,
+            "operator": None,
+        },
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["origin"] is None
+    assert response.json()["arrives_at"] is None
