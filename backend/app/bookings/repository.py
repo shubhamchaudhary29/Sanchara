@@ -20,6 +20,7 @@ class DuplicateIdempotencyKey(Exception):
 class BookingStore(Protocol):
     def add(self, booking: Booking) -> Booking: ...
     def get_by_key(self, user_id: uuid.UUID, key: str) -> Booking | None: ...
+    def pending_for(self, user_id: uuid.UUID, event_id: uuid.UUID) -> Booking | None: ...
     def savepoint(self) -> AbstractContextManager: ...
     def list_for_user(
         self, user_id: uuid.UUID, *, limit: int, offset: int
@@ -53,6 +54,15 @@ class BookingRepository:
     def get_by_key(self, user_id: uuid.UUID, key: str) -> Booking | None:
         return self.session.scalar(
             select(Booking).where(Booking.user_id == user_id, Booking.idempotency_key == key)
+        )
+
+    def pending_for(self, user_id: uuid.UUID, event_id: uuid.UUID) -> Booking | None:
+        return self.session.scalar(
+            select(Booking).where(
+                Booking.user_id == user_id,
+                Booking.event_id == event_id,
+                Booking.status == "pending_payment",
+            )
         )
 
     def list_for_user(

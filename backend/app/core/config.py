@@ -1,6 +1,7 @@
 """Application settings, read from environment variables (or backend/.env)."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +15,8 @@ class Settings(BaseSettings):
     jwt_ttl_minutes: int = 60
     # Comma-separated list of browser origins allowed to call the API.
     cors_origins: str = "http://localhost:5173"
+    # Payments: "none" confirms bookings at once (v1 behaviour); "razorpay" takes payment first.
+    payments_provider: Literal["none", "razorpay"] = "none"
     # Imports (python -m app.imports <source>). Each is needed only by its own source.
     tmdb_api_key: str | None = None
     trains_csv: str | None = None

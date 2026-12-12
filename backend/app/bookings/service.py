@@ -8,6 +8,7 @@ from app.bookings.models import Booking
 from app.bookings.repository import BookingStore, DuplicateIdempotencyKey
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.events.repository import EventStore
+from app.payments.money import to_paise
 
 MAX_PAGE_SIZE = 100
 
@@ -40,6 +41,13 @@ class BookingService:
             existing = self.bookings.get_by_key(user_id, idempotency_key)
             if existing is not None:
                 return existing, False
+        held = self.bookings.pending_for(user_id, event_id)
+        if held is not None:
+            raise ConflictError(
+                "You already have an unpaid booking for this event. Pay for it or let it expire.",
+                code="PAYMENT_PENDING",
+                details={"booking_id": str(held.id)},
+            )
         now = self.now()
         try:
             with self.bookings.savepoint():
@@ -53,6 +61,7 @@ class BookingService:
                         tickets=tickets,
                         unit_price=price,
                         total_price=price * tickets,
+                        amount_paise=to_paise(price * tickets),
                         status="confirmed",
                         idempotency_key=idempotency_key,
                     )
