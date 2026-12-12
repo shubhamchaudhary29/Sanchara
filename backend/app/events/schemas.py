@@ -104,6 +104,9 @@ class EventFilters:
     q: str | None = None
     venue: str | None = None
     category: str | None = None
+    origin: str | None = None
+    destination: str | None = None
+    on_date: date | None = None
     date_from: date | None = None
     date_to: date | None = None
     min_price: Decimal | None = None
