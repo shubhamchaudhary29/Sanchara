@@ -13,9 +13,10 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
+from app.vendors.models import Vendor
 
 CATEGORIES = ("movie", "train", "bus", "flight")
 TRANSPORT = ("train", "bus", "flight")
@@ -60,6 +61,8 @@ class Event(Base):
     vendor_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("vendors.id", ondelete="RESTRICT"), index=True, default=None
     )
+    # Loaded in the same query as the listing (no N+1), for "by <business>" on cards.
+    vendor: Mapped[Vendor | None] = relationship(lazy="joined")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

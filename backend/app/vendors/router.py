@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
@@ -8,13 +9,16 @@ from app.core.db import DbSession
 from app.events.repository import EventRepository
 from app.events.schemas import AddSeatsRequest, EventCreate, EventOut, EventPage, EventUpdate
 from app.events.service import EventService
-from app.vendors.dependencies import VerifiedVendor
+from app.vendors.dependencies import SellingVendor, VerifiedVendor
 from app.vendors.listings import VendorListingService
 from app.vendors.repository import VendorRepository
 from app.vendors.schemas import (
     AdminVendorOut,
     AdminVendorPage,
     ReviewRequest,
+    SalesReport,
+    SalesRow,
+    SalesTotals,
     VendorApplication,
     VendorOut,
 )
@@ -112,3 +116,14 @@ def add_listing_seats(
 def delete_listing(event_id: uuid.UUID, db: DbSession, vendor: VerifiedVendor) -> Response:
     _listings(db, vendor).delete(event_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/vendor/sales", response_model=SalesReport)
+def my_sales(db: DbSession, vendor: SellingVendor) -> SalesReport:
+    rows = [SalesRow(**r) for r in VendorRepository(db).sales(vendor.id)]
+    totals = SalesTotals(
+        bookings=sum(r.bookings for r in rows),
+        tickets=sum(r.tickets for r in rows),
+        revenue=sum((r.revenue for r in rows), Decimal("0.00")),
+    )
+    return SalesReport(items=rows, totals=totals)

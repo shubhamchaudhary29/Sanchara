@@ -23,3 +23,18 @@ def require_verified_vendor(db: DbSession, user: CurrentUser) -> Vendor:
 
 
 VerifiedVendor = Annotated[Vendor, Depends(require_verified_vendor)]
+
+
+def require_selling_vendor(db: DbSession, user: CurrentUser) -> Vendor:
+    """A vendor that sells or has sold: verified, or suspended (read-only)."""
+    vendor = VendorRepository(db).for_user(user.id)
+    if vendor is None or vendor.status not in ("verified", "suspended"):
+        raise ForbiddenError(
+            "Only verified vendors can do this.",
+            code="VENDOR_NOT_VERIFIED",
+            details={"status": vendor.status if vendor else None},
+        )
+    return vendor
+
+
+SellingVendor = Annotated[Vendor, Depends(require_selling_vendor)]
