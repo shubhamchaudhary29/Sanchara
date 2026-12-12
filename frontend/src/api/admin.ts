@@ -9,6 +9,10 @@ export type EventInput = {
   starts_at: string
   ticket_price: string
   seats_available?: number
+  origin?: string | null
+  destination?: string | null
+  arrives_at?: string | null
+  operator?: string | null
 }
 
 export const fetchAdminEvents = () => api.request<Page<Event>>('/api/events?limit=100')

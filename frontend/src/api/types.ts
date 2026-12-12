@@ -1,4 +1,6 @@
-export type Category = 'concert' | 'conference' | 'sports' | 'theatre'
+export type Category = 'movie' | 'train' | 'bus' | 'flight'
+
+export const TRANSPORT: readonly Category[] = ['train', 'bus', 'flight']
 
 export type Page<T> = { items: T[]; total: number; limit: number; offset: number }
 
@@ -13,6 +15,12 @@ export type Event = {
   starts_at: string
   ticket_price: string
   seats_available: number
+  /** Train, bus and flight only; null for movies. */
+  origin: string | null
+  destination: string | null
+  arrives_at: string | null
+  operator: string | null
+  source: string
   can_book: boolean
 }
 
