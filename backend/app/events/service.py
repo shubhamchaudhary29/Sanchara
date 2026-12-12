@@ -61,14 +61,16 @@ class EventService:
         events, total = self.events.list_upcoming(now=self.now(), limit=limit, offset=offset)
         return events, total, limit
 
-    def get(self, event_id: uuid.UUID) -> Event:
-        event = self.events.get_active(event_id)
+    def get(self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None) -> Event:
+        event = self.events.get_active(event_id, vendor_id=vendor_id)
         if event is None:
             raise NotFoundError("Event not found.")
         return event
 
-    def update(self, event_id: uuid.UUID, data: EventUpdate) -> Event:
-        event = self.get(event_id)
+    def update(
+        self, event_id: uuid.UUID, data: EventUpdate, *, vendor_id: uuid.UUID | None = None
+    ) -> Event:
+        event = self.get(event_id, vendor_id=vendor_id)
         changes = data.model_dump(exclude_unset=True, exclude_none=True)
         # Route fields may be cleared with an explicit null (a trip turned into a movie).
         for field in ("origin", "destination", "arrives_at", "operator"):
@@ -106,15 +108,17 @@ class EventService:
         )
         return events, total, limit
 
-    def add_seats(self, event_id: uuid.UUID, seats: int) -> Event:
-        if not self.events.add_seats(event_id, seats):
+    def add_seats(
+        self, event_id: uuid.UUID, seats: int, *, vendor_id: uuid.UUID | None = None
+    ) -> Event:
+        if not self.events.add_seats(event_id, seats, vendor_id=vendor_id):
             raise NotFoundError("Event not found.")
-        return self.get(event_id)
+        return self.get(event_id, vendor_id=vendor_id)
 
-    def delete(self, event_id: uuid.UUID) -> None:
+    def delete(self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None) -> None:
         """Soft delete, so booking history keeps pointing at a real event."""
-        self.get(event_id)
-        if not self.events.soft_delete_if_unbooked(event_id, now=self.now()):
+        self.get(event_id, vendor_id=vendor_id)
+        if not self.events.soft_delete_if_unbooked(event_id, now=self.now(), vendor_id=vendor_id):
             raise ConflictError(
                 "This event still has confirmed or unpaid bookings. "
                 "Cancel them, or let unpaid ones expire, before deleting it.",

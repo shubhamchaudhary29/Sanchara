@@ -1,9 +1,11 @@
 """A vendor's own listings. Same rules as admin listings, plus ownership and approved categories."""
 
+import uuid
+
 from app.core.errors import DomainValidationError
 from app.events.models import Event
-from app.events.schemas import EventCreate
-from app.events.service import EventService
+from app.events.schemas import EventCreate, EventUpdate
+from app.events.service import MAX_PAGE_SIZE, EventService
 from app.vendors.models import Vendor
 
 
@@ -23,3 +25,21 @@ class VendorListingService:
     def create(self, data: EventCreate) -> Event:
         self._require_approved(data.category)
         return self.events.create(data, vendor_id=self.vendor.id)
+
+    def list_mine(self, *, limit: int, offset: int) -> tuple[list[Event], int, int]:
+        limit = min(limit, MAX_PAGE_SIZE)
+        events, total = self.events.events.list_for_vendor(
+            self.vendor.id, limit=limit, offset=offset
+        )
+        return events, total, limit
+
+    def update(self, event_id: uuid.UUID, data: EventUpdate) -> Event:
+        if data.category is not None:
+            self._require_approved(data.category)
+        return self.events.update(event_id, data, vendor_id=self.vendor.id)
+
+    def add_seats(self, event_id: uuid.UUID, seats: int) -> Event:
+        return self.events.add_seats(event_id, seats, vendor_id=self.vendor.id)
+
+    def delete(self, event_id: uuid.UUID) -> None:
+        self.events.delete(event_id, vendor_id=self.vendor.id)
