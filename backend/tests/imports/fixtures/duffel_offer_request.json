@@ -1,0 +1,320 @@
+{
+ "_comment": "Hand-written test fixture in the shape of Duffel's POST /air/offer_requests?return_offers=true response in test mode (Duffel Airways). Not a recording.",
+ "data": {
+  "id": "orq_test",
+  "live_mode": false,
+  "offers": [
+   {
+    "id": "off_1",
+    "total_amount": "92.10",
+    "total_currency": "GBP",
+    "owner": {
+     "name": "Duffel Airways",
+     "iata_code": "ZZ",
+     "id": "arl_00009VME7DAGiJjwomhv32"
+    },
+    "slices": [
+     {
+      "origin": {
+       "type": "airport",
+       "time_zone": "Asia/Kolkata",
+       "name": "Indira Gandhi International Airport",
+       "id": "arp_del_in",
+       "iata_code": "DEL",
+       "iata_country_code": "IN",
+       "city_name": "Delhi"
+      },
+      "destination": {
+       "type": "airport",
+       "time_zone": "Asia/Kolkata",
+       "name": "Chhatrapati Shivaji Maharaj International Airport",
+       "id": "arp_bom_in",
+       "iata_code": "BOM",
+       "iata_country_code": "IN",
+       "city_name": "Mumbai"
+      },
+      "segments": [
+       {
+        "origin": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Indira Gandhi International Airport",
+         "id": "arp_del_in",
+         "iata_code": "DEL",
+         "iata_country_code": "IN",
+         "city_name": "Delhi"
+        },
+        "destination": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Chhatrapati Shivaji Maharaj International Airport",
+         "id": "arp_bom_in",
+         "iata_code": "BOM",
+         "iata_country_code": "IN",
+         "city_name": "Mumbai"
+        },
+        "departing_at": "2027-01-11T06:10:00",
+        "arriving_at": "2027-01-11T08:20:00",
+        "marketing_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "marketing_carrier_flight_number": "2134",
+        "operating_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "operating_carrier_flight_number": "2134",
+        "duration": "PT2H10M"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "off_2",
+    "total_amount": "140.00",
+    "total_currency": "GBP",
+    "owner": {
+     "name": "Duffel Airways",
+     "iata_code": "ZZ",
+     "id": "arl_00009VME7DAGiJjwomhv32"
+    },
+    "slices": [
+     {
+      "origin": {
+       "type": "airport",
+       "time_zone": "Asia/Kolkata",
+       "name": "Indira Gandhi International Airport",
+       "id": "arp_del_in",
+       "iata_code": "DEL",
+       "iata_country_code": "IN",
+       "city_name": "Delhi"
+      },
+      "destination": {
+       "type": "airport",
+       "time_zone": "Asia/Kolkata",
+       "name": "Chhatrapati Shivaji Maharaj International Airport",
+       "id": "arp_bom_in",
+       "iata_code": "BOM",
+       "iata_country_code": "IN",
+       "city_name": "Mumbai"
+      },
+      "segments": [
+       {
+        "origin": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Indira Gandhi International Airport",
+         "id": "arp_del_in",
+         "iata_code": "DEL",
+         "iata_country_code": "IN",
+         "city_name": "Delhi"
+        },
+        "destination": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Chhatrapati Shivaji Maharaj International Airport",
+         "id": "arp_bom_in",
+         "iata_code": "BOM",
+         "iata_country_code": "IN",
+         "city_name": "Mumbai"
+        },
+        "departing_at": "2027-01-11T06:10:00",
+        "arriving_at": "2027-01-11T08:20:00",
+        "marketing_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "marketing_carrier_flight_number": "2134",
+        "operating_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "operating_carrier_flight_number": "2134",
+        "duration": "PT2H10M"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "off_3",
+    "total_amount": "88.00",
+    "total_currency": "GBP",
+    "owner": {
+     "name": "Duffel Airways",
+     "iata_code": "ZZ",
+     "id": "arl_00009VME7DAGiJjwomhv32"
+    },
+    "slices": [
+     {
+      "origin": {
+       "type": "airport",
+       "time_zone": "Asia/Kolkata",
+       "name": "Indira Gandhi International Airport",
+       "id": "arp_del_in",
+       "iata_code": "DEL",
+       "iata_country_code": "IN",
+       "city_name": "Delhi"
+      },
+      "destination": {
+       "type": "airport",
+       "time_zone": "Asia/Kolkata",
+       "name": "Chhatrapati Shivaji Maharaj International Airport",
+       "id": "arp_bom_in",
+       "iata_code": "BOM",
+       "iata_country_code": "IN",
+       "city_name": "Mumbai"
+      },
+      "segments": [
+       {
+        "origin": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Indira Gandhi International Airport",
+         "id": "arp_del_in",
+         "iata_code": "DEL",
+         "iata_country_code": "IN",
+         "city_name": "Delhi"
+        },
+        "destination": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Chhatrapati Shivaji Maharaj International Airport",
+         "id": "arp_bom_in",
+         "iata_code": "BOM",
+         "iata_country_code": "IN",
+         "city_name": "Mumbai"
+        },
+        "departing_at": "2027-01-11T21:45:00",
+        "arriving_at": "2027-01-12T00:05:00",
+        "marketing_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "marketing_carrier_flight_number": "2290",
+        "operating_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "operating_carrier_flight_number": "2290",
+        "duration": "PT2H10M"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "off_4",
+    "total_amount": "75.40",
+    "total_currency": "GBP",
+    "owner": {
+     "name": "Duffel Airways",
+     "iata_code": "ZZ",
+     "id": "arl_00009VME7DAGiJjwomhv32"
+    },
+    "slices": [
+     {
+      "origin": {
+       "type": "airport",
+       "time_zone": "Asia/Kolkata",
+       "name": "Indira Gandhi International Airport",
+       "id": "arp_del_in",
+       "iata_code": "DEL",
+       "iata_country_code": "IN",
+       "city_name": "Delhi"
+      },
+      "destination": {
+       "type": "airport",
+       "time_zone": "Asia/Kolkata",
+       "name": "Chhatrapati Shivaji Maharaj International Airport",
+       "id": "arp_bom_in",
+       "iata_code": "BOM",
+       "iata_country_code": "IN",
+       "city_name": "Mumbai"
+      },
+      "segments": [
+       {
+        "origin": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Indira Gandhi International Airport",
+         "id": "arp_del_in",
+         "iata_code": "DEL",
+         "iata_country_code": "IN",
+         "city_name": "Delhi"
+        },
+        "destination": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Jaipur International Airport",
+         "id": "arp_jai_in",
+         "iata_code": "JAI",
+         "iata_country_code": "IN",
+         "city_name": "Jaipur"
+        },
+        "departing_at": "2027-01-11T09:00:00",
+        "arriving_at": "2027-01-11T10:05:00",
+        "marketing_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "marketing_carrier_flight_number": "3011",
+        "operating_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "operating_carrier_flight_number": "3011",
+        "duration": "PT2H10M"
+       },
+       {
+        "origin": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Jaipur International Airport",
+         "id": "arp_jai_in",
+         "iata_code": "JAI",
+         "iata_country_code": "IN",
+         "city_name": "Jaipur"
+        },
+        "destination": {
+         "type": "airport",
+         "time_zone": "Asia/Kolkata",
+         "name": "Chhatrapati Shivaji Maharaj International Airport",
+         "id": "arp_bom_in",
+         "iata_code": "BOM",
+         "iata_country_code": "IN",
+         "city_name": "Mumbai"
+        },
+        "departing_at": "2027-01-11T12:00:00",
+        "arriving_at": "2027-01-11T13:55:00",
+        "marketing_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "marketing_carrier_flight_number": "3012",
+        "operating_carrier": {
+         "name": "Duffel Airways",
+         "iata_code": "ZZ",
+         "id": "arl_00009VME7DAGiJjwomhv32"
+        },
+        "operating_carrier_flight_number": "3012",
+        "duration": "PT2H10M"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
