@@ -33,6 +33,14 @@ describe('route guards', () => {
     expect(screen.getByText('Login page')).toBeInTheDocument()
   })
 
+  it('keeps you logged in with a token that has days left', () => {
+    const sixDays = Math.floor(Date.now() / 1000) + 6 * 24 * 3600
+    localStorage.setItem('sanchara.token', fakeToken({ sub: 'u1', role: 'user', exp: sixDays }))
+    renderAt('/bookings', routes)
+
+    expect(screen.getByText('My bookings')).toBeInTheDocument()
+  })
+
   it('lets logged-in users through', () => {
     logInAs('user')
     renderAt('/bookings', routes)
