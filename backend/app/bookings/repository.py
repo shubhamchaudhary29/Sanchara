@@ -3,9 +3,9 @@
 import uuid
 from contextlib import AbstractContextManager
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import and_, delete, exists, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -29,13 +29,22 @@ class DuplicatePendingHold(Exception):
     """This user already holds an unpaid booking for this event."""
 
 
+When = Literal["upcoming", "past"]
+
+
 class BookingStore(Protocol):
     def add(self, booking: Booking) -> Booking: ...
     def get_by_key(self, user_id: uuid.UUID, key: str) -> Booking | None: ...
     def pending_for(self, user_id: uuid.UUID, event_id: uuid.UUID) -> Booking | None: ...
     def savepoint(self) -> AbstractContextManager: ...
     def list_for_user(
-        self, user_id: uuid.UUID, *, limit: int, offset: int
+        self,
+        user_id: uuid.UUID,
+        *,
+        limit: int,
+        offset: int,
+        when: When | None = None,
+        now: datetime | None = None,
     ) -> tuple[list[Booking], int]: ...
     def get(self, booking_id: uuid.UUID) -> Booking | None: ...
     def cancel_if_allowed(
@@ -87,16 +96,30 @@ class BookingRepository:
         )
 
     def list_for_user(
-        self, user_id: uuid.UUID, *, limit: int, offset: int
+        self,
+        user_id: uuid.UUID,
+        *,
+        limit: int,
+        offset: int,
+        when: When | None = None,
+        now: datetime | None = None,
     ) -> tuple[list[Booking], int]:
-        total = self.session.scalar(
-            select(func.count()).select_from(Booking).where(Booking.user_id == user_id)
-        )
+        mine = [Booking.user_id == user_id]
+        if when is not None:
+            # Upcoming: still live (held or confirmed) and the event hasn't started. Past: the rest.
+            live = and_(
+                Booking.status.in_(("pending_payment", "confirmed")),
+                Booking.event_id == Event.id,
+                Event.starts_at > now,
+            )
+            upcoming = exists().where(Event.id == Booking.event_id).where(live)
+            mine.append(upcoming if when == "upcoming" else ~upcoming)
+        total = self.session.scalar(select(func.count()).select_from(Booking).where(*mine))
         # One joined query for bookings and their events: no N+1.
         rows = self.session.scalars(
             select(Booking)
             .options(joinedload(Booking.event))
-            .where(Booking.user_id == user_id)
+            .where(*mine)
             .order_by(Booking.booked_at.desc(), Booking.id.desc())
             .limit(limit)
             .offset(offset)

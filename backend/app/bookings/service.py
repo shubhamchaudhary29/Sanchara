@@ -10,6 +10,7 @@ from app.bookings.repository import (
     DuplicateIdempotencyKey,
     DuplicatePendingHold,
     SeatTaken,
+    When,
 )
 from app.core.errors import ConflictError, DomainValidationError, ForbiddenError, NotFoundError
 from app.events.repository import EventStore
@@ -157,10 +158,12 @@ class BookingService:
             )
 
     def list_mine(
-        self, user_id: uuid.UUID, *, limit: int, offset: int
+        self, user_id: uuid.UUID, *, limit: int, offset: int, when: When | None = None
     ) -> tuple[list[Booking], int, int]:
         limit = min(limit, MAX_PAGE_SIZE)
-        bookings, total = self.bookings.list_for_user(user_id, limit=limit, offset=offset)
+        bookings, total = self.bookings.list_for_user(
+            user_id, limit=limit, offset=offset, when=when, now=self.now()
+        )
         return bookings, total, limit
 
     def cancel(self, *, booking_id: uuid.UUID, user_id: uuid.UUID) -> Booking:
