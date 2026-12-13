@@ -31,15 +31,28 @@ def api(db_session: Session) -> Iterator[TestClient]:
         yield client
 
 
+def a_user(db: Session) -> str:
+    """A user whose password really is secret123."""
+    from app.auth.repository import UserRepository
+    from app.core.security import hash_password
+
+    UserRepository(db).create(
+        name="Asha", email="asha@example.com", password_hash=hash_password("secret123")
+    )
+    return "asha@example.com"
+
+
 def login(api: TestClient, email: str, password: str = "wrong-pass"):
     return api.post("/api/auth/login", json={"email": email, "password": password})
 
 
-def test_ten_failed_logins_for_one_email_then_429_with_a_wait(api: TestClient, make_user) -> None:
-    user, _ = make_user()
+def test_ten_failed_logins_for_one_email_then_429_with_a_wait(
+    api: TestClient, db_session: Session
+) -> None:
+    email = a_user(db_session)
 
-    failures = [login(api, user.email).status_code for _ in range(10)]
-    blocked = login(api, user.email, "secret123")  # even the right password must wait
+    failures = [login(api, email).status_code for _ in range(10)]
+    blocked = login(api, email, "secret123")  # even the right password must wait
 
     assert failures == [401] * 10
     assert blocked.status_code == 429
@@ -49,10 +62,12 @@ def test_ten_failed_logins_for_one_email_then_429_with_a_wait(api: TestClient, m
     assert blocked.headers["Retry-After"] == str(error["details"]["retry_after"])
 
 
-def test_successful_logins_do_not_count_towards_the_email_limit(api: TestClient, make_user) -> None:
-    user, _ = make_user()
+def test_successful_logins_do_not_count_towards_the_email_limit(
+    api: TestClient, db_session: Session
+) -> None:
+    email = a_user(db_session)
 
-    results = [login(api, user.email, "secret123").status_code for _ in range(12)]
+    results = [login(api, email, "secret123").status_code for _ in range(12)]
 
     assert results == [200] * 12
 
