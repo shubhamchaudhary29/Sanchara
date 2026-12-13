@@ -141,7 +141,7 @@ def test_two_sweepers_free_held_seats_once(committed_db) -> None:
             user_id=user.id,
             event_id=event.id,
             tickets=3,
-            seats=["C1", "C2", "C3"],
+            seats=["A1", "A2", "A3"],
             hold_until=datetime.now(UTC) - timedelta(seconds=1),
         )
         s.commit()
