@@ -29,7 +29,7 @@ function fakeGoogle() {
 }
 
 function serve(reply: { status: number; body: unknown }) {
-  const fn = vi.fn(async (input: RequestInfo | URL) => {
+  const fn = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const isGoogle = String(input).endsWith('/api/auth/google')
     const { status, body } = isGoogle ? reply : { status: 200, body: page([]) }
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
