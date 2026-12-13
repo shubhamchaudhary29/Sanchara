@@ -64,3 +64,20 @@
   --accent: var(--color-indigo);
   --section-bg: #ffffff;
 }
+
+/* The booked pop-up's check mark pops in, unless the viewer prefers less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .booked-check {
+    animation: booked-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+}
+@keyframes booked-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

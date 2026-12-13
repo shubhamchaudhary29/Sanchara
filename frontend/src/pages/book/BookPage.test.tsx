@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { openCheckout } from '../../lib/razorpay'
+import { bookedHeadline } from './BookedDialog'
 import { makeEvent, page } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 import { logInAs } from '../../test/utils'
@@ -257,5 +258,82 @@ describe('review fixes (TB-66)', () => {
     const howMany = screen.getByRole('group', { name: /how many seats/i })
     expect(within(howMany).getByRole('button', { name: '2' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(howMany).getByRole('button', { name: '1' })).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('booked pop-up (TB-77)', () => {
+  const confirmed = {
+    id: 'b7', event_id: 'show-1', tickets: 1, status: 'confirmed', total_price: '300.00', unit_price: '300.00',
+    seat_labels: ['A1'], expires_at: null, payment: null,
+  }
+
+  async function bookA1(reply: { status: number; body: unknown }) {
+    serve([seatMap()], (url, init) => (url.endsWith('/book') && init?.method === 'POST' ? reply : undefined))
+    const user = await chooseHowMany(1)
+    await user.click(seat('A1'))
+    await user.click(screen.getByRole('button', { name: /continue/i }))
+    return user
+  }
+
+  it("celebrates a confirmed booking in the category's words", async () => {
+    await bookA1({ status: 201, body: confirmed })
+
+    const dialog = await screen.findByRole('dialog', { name: /yay! your show is booked/i })
+    expect(within(dialog).getByText('Interstellar')).toBeInTheDocument()
+    expect(within(dialog).getByText(/A1/)).toBeInTheDocument()
+    expect(within(dialog).getByText('₹300')).toBeInTheDocument()
+    expect(within(dialog).getByText(/on its way to your inbox/i)).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: /my bookings/i })).toHaveAttribute('href', '/bookings')
+  })
+
+  it('focuses View ticket, which closes it to show the ticket; Esc closes it too', async () => {
+    const user = await bookA1({ status: 201, body: confirmed })
+
+    const view = await screen.findByRole('button', { name: /view ticket/i })
+    expect(view).toHaveFocus()
+    await user.click(view)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('article', { name: /movie ticket/i })).toBeInTheDocument()
+  })
+
+  it('Esc closes the pop-up', async () => {
+    const user = await bookA1({ status: 201, body: confirmed })
+
+    await screen.findByRole('dialog', { name: /booked/i })
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('waits for payment before celebrating', async () => {
+    const held = {
+      ...confirmed, status: 'pending_payment', expires_at: '2027-01-28T12:10:00Z',
+      payment: { order_id: 'order_7', key_id: 'rzp_test_fake', amount_paise: 30000, currency: 'INR' },
+    }
+    serve([seatMap()], (url, init) => {
+      if (url.endsWith('/book') && init?.method === 'POST') return { status: 201, body: held }
+      if (url.endsWith('/payment/verify')) return { status: 200, body: confirmed }
+      return undefined
+    })
+    vi.mocked(openCheckout).mockResolvedValue({ razorpay_payment_id: 'p', razorpay_order_id: 'order_7', razorpay_signature: 's' })
+    const user = await chooseHowMany(1)
+    await user.click(seat('A1'))
+    await user.click(screen.getByRole('button', { name: /continue/i }))
+
+    const review = await screen.findByRole('region', { name: /review/i })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(within(review).getByRole('button', { name: /pay ₹300/i }))
+
+    expect(await screen.findByRole('dialog', { name: /yay! your show is booked/i })).toBeInTheDocument()
+  })
+})
+
+describe('booked headline', () => {
+  it.each([
+    ['movie', 'Yay! Your show is booked'],
+    ['train', 'Yay! Your train is booked'],
+    ['bus', 'Yay! Your bus is booked'],
+    ['flight', 'Yay! Your flight is booked'],
+  ] as const)('%s → %s', (category, headline) => {
+    expect(bookedHeadline(category)).toBe(headline)
   })
 })
