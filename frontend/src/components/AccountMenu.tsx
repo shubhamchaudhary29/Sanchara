@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { api } from '../api'
 import { useAuth } from '../auth/AuthContext'
 
 /** Selling, admin and log out, tucked behind one button so the main nav fits on one line. */
@@ -64,6 +65,23 @@ export default function AccountMenu() {
             }}
           >
             Log out
+          </button>
+          <button
+            role="menuitem"
+            type="button"
+            className={`${item} text-rose`}
+            onClick={async () => {
+              setOpen(false)
+              try {
+                // Ends every session of this account, on every device.
+                await api.request('/api/auth/logout-all', { method: 'POST', quiet: true })
+              } finally {
+                logout()
+                navigate('/login')
+              }
+            }}
+          >
+            Log out everywhere
           </button>
         </div>
       )}
