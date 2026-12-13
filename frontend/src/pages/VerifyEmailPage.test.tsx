@@ -40,11 +40,42 @@ describe('verify email page', () => {
     expect(code).toHaveAttribute('autocomplete', 'one-time-code')
     expect(code).toHaveAttribute('inputmode', 'numeric')
     await user.type(code, '123456')
+    // Opened directly (e.g. after a refresh), the page can't know the password: it asks.
+    await user.type(screen.getByLabelText(/^password/i), 'secret123')
     await user.click(screen.getByRole('button', { name: /verify/i }))
 
     expect(await screen.findByRole('heading', { name: /what would you like to book/i })).toBeInTheDocument()
     const call = fetch.mock.calls.find(([u]) => String(u).endsWith('/verify-email'))!
-    expect(JSON.parse(String(call[1]!.body))).toEqual({ email: 'asha@example.com', code: '123456' })
+    expect(JSON.parse(String(call[1]!.body))).toEqual({
+      email: 'asha@example.com',
+      code: '123456',
+      password: 'secret123',
+    })
+  })
+
+  it('carries the password over from Register, so it is not asked twice', async () => {
+    const fetch = serve((path) => {
+      if (path === '/api/auth/register') return { status: 202, body: { status: 'check_inbox' } }
+      if (path === '/api/auth/verify-email') {
+        return { status: 200, body: { access_token: fakeToken({ sub: 'u1', role: 'user' }), token_type: 'bearer' } }
+      }
+      return undefined
+    })
+    const user = userEvent.setup()
+    renderApp('/register')
+
+    await user.type(await screen.findByLabelText(/name/i), 'Asha Verma')
+    await user.type(screen.getByLabelText(/email/i), 'asha@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'secret123')
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+    await user.type(await screen.findByLabelText(/6-digit code/i), '123456')
+
+    expect(screen.queryByLabelText(/^password/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /verify/i }))
+
+    await screen.findByRole('heading', { name: /what would you like to book/i })
+    const call = fetch.mock.calls.find(([u]) => String(u).endsWith('/verify-email'))!
+    expect(JSON.parse(String(call[1]!.body))).toMatchObject({ password: 'secret123' })
   })
 
   it('shows a wrong code inline, not as a pop-up', async () => {
