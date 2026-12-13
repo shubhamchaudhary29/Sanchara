@@ -132,6 +132,13 @@ describe('booking a movie', () => {
 
     expect(await screen.findByText(/you're going/i)).toBeInTheDocument()
     expect(openCheckout).toHaveBeenCalledTimes(1)
+
+    // You land on the ticket itself, with the seats on it.
+    const ticket = screen.getByRole('article', { name: /movie ticket/i })
+    expect(within(ticket).getByText('Interstellar')).toBeInTheDocument()
+    expect(within(ticket).getByText('A3, A4')).toBeInTheDocument()
+    expect(within(ticket).getByText('Confirmed')).toBeInTheDocument()
+    expect(within(ticket).getByText('₹600')).toBeInTheDocument()
   })
 })
 
