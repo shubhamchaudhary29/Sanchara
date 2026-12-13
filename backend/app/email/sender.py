@@ -17,6 +17,12 @@ log = logging.getLogger("sanchara.email")
 SMTP_TIMEOUT_SECONDS = 10
 
 
+def mask_email(address: str) -> str:
+    """s•••@gmail.com: enough to tell addresses apart in a log, not enough to read."""
+    name, _, domain = address.partition("@")
+    return f"{name[:1]}•••@{domain}" if domain else "•••"
+
+
 class EmailSendFailed(ServiceUnavailableError):
     code = "EMAIL_SEND_FAILED"
 
@@ -78,7 +84,8 @@ class SmtpSender:
                 server.login(self._user, self._password)
                 server.send_message(mime)
         except (smtplib.SMTPException, OSError) as exc:
-            log.warning("Email to %s failed: %s", message.to, exc)
+            # No body (it can hold codes or tickets) and only a masked address in the logs.
+            log.warning("Email to %s failed: %s", mask_email(message.to), type(exc).__name__)
             raise EmailSendFailed("We couldn't send the email. Please try again.") from exc
 
 
