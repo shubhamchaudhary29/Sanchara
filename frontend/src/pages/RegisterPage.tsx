@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import GoogleButton from '../components/GoogleButton'
 import { Alert, AuthCard, Button, Field } from '../components/ui'
 
 export default function RegisterPage() {
@@ -45,6 +46,9 @@ export default function RegisterPage() {
           {submitting ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
+      <div className="mt-6">
+        <GoogleButton />
+      </div>
       <p className="mt-6 text-center text-sm text-ink-soft">
         Already have an account?{' '}
         <Link to="/login" className="font-semibold text-saffron hover:underline">
