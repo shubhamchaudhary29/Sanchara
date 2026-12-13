@@ -9,7 +9,7 @@ from typing import Protocol
 
 from app.auth.google import GoogleIdentity, GoogleVerifier, InvalidGoogleTokenError
 from app.auth.models import User
-from app.auth.repository import UserStore
+from app.auth.repository import UserStore, canonical_email
 from app.auth.signup import PendingSignupStore, ThrottleStore
 from app.core.errors import (
     BadRequestError,
@@ -90,8 +90,8 @@ class SignupService:
 
     def register(self, *, name: str, email: str, password: str) -> None:
         email = email.strip().lower()
-        now = self._claim_send(email)
-        if self.users.get_by_email(email) is not None:
+        now = self._claim_send(canonical_email(email))  # aliases share one limit
+        if self.users.get_by_canonical(email) is not None:
             # Say nothing different to the caller; tell the real owner instead.
             self.commit()
             self.mailer.send(_account_exists(email), kind="code")
@@ -109,7 +109,8 @@ class SignupService:
 
     def resend(self, *, email: str) -> None:
         email = email.strip().lower()
-        now = self._claim_send(email)  # throttled the same whether or not the address exists
+        # Throttled the same whether or not the address exists, and across Gmail aliases.
+        now = self._claim_send(canonical_email(email))
         code = _new_code()
         has_pending = self.pending.new_code(
             email, code_hash=hash_code(self.secret, email, code), expires_at=now + CODE_LIFETIME
