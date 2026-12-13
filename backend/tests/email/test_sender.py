@@ -19,7 +19,9 @@ from app.email.sender import (
 )
 from tests.conftest import TEST_DATABASE_URL
 
-HELLO = EmailMessage(to="asha@example.com", subject="Your Sanchara code", text="Your code is 123456.")
+HELLO = EmailMessage(
+    to="asha@example.com", subject="Your Sanchara code", text="Your code is 123456."
+)
 
 
 def test_console_sender_records_and_logs_the_mail(caplog: pytest.LogCaptureFixture) -> None:
@@ -59,7 +61,9 @@ class FakeSMTP:
         self.calls.append(("login", user, password))
 
     def send_message(self, message) -> None:
-        self.calls.append(("send", message["From"], message["To"], message["Subject"], message.get_content()))
+        self.calls.append(
+            ("send", message["From"], message["To"], message["Subject"], message.get_content())
+        )
 
 
 @pytest.fixture
