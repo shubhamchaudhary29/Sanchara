@@ -39,6 +39,7 @@ class Event(Base):
         ),
         CheckConstraint(ROUTE_RULE, name="ck_events_route"),
         UniqueConstraint("source", "external_id", name="uq_events_source_external_id"),
+        CheckConstraint("seats_available <= seat_capacity", name="ck_events_seats_within_capacity"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -49,6 +50,10 @@ class Event(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     ticket_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     seats_available: Mapped[int] = mapped_column(Integer)
+    # How many seats the layout has. Starts equal to seats_available; add-seats raises both.
+    seat_capacity: Mapped[int] = mapped_column(
+        Integer, default=lambda ctx: ctx.get_current_parameters()["seats_available"]
+    )
     # Train, bus and flight only. For those, `venue` is the departure station, stand or airport.
     origin: Mapped[str | None] = mapped_column(String(120), default=None)
     destination: Mapped[str | None] = mapped_column(String(120), default=None)

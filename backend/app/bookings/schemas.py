@@ -37,6 +37,7 @@ class BookingOut(BaseModel):
     amount_paise: int | None = None
     currency: str = "INR"
     payment: PaymentOut | None = None
+    seat_labels: list[str] | None = None
 
 
 class BookingEventSummary(BaseModel):

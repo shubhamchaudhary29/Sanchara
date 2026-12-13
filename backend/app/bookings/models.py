@@ -15,7 +15,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -52,6 +52,8 @@ class Booking(Base):
     booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     idempotency_key: Mapped[str | None] = mapped_column(String(100), default=None)
+    # The seats this booking got, kept for the ticket even after they are released.
+    seat_labels: Mapped[list[str] | None] = mapped_column(ARRAY(String(8)), default=None)
     # Payments (v2). amount_paise is fixed at booking time; every gateway call uses it.
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     provider_order_id: Mapped[str | None] = mapped_column(String(64), unique=True, default=None)
@@ -59,3 +61,17 @@ class Booking(Base):
     currency: Mapped[str] = mapped_column(String(3), default="INR", server_default="INR")
 
     event: Mapped[Event] = relationship(lazy="raise")
+
+
+class BookingSeat(Base):
+    """One held or sold seat. The row exists only while its booking is live."""
+
+    __tablename__ = "booking_seats"
+
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("events.id", ondelete="RESTRICT"), primary_key=True
+    )
+    seat_label: Mapped[str] = mapped_column(String(8), primary_key=True)
+    booking_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookings.id", ondelete="CASCADE"), index=True
+    )

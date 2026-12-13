@@ -119,8 +119,8 @@ def test_a_route_can_be_edited(client: TestClient, admin_headers: dict) -> None:
 
 INSERT = text(
     "INSERT INTO events (id, code, name, venue, category, starts_at, ticket_price, "
-    "seats_available, origin, destination, arrives_at, source, external_id) "
-    "VALUES (gen_random_uuid(), :code, 'Listing', 'Somewhere', :category, :starts, :price, 10, "
+    "seats_available, seat_capacity, origin, destination, arrives_at, source, external_id) "
+    "VALUES (gen_random_uuid(), :code, 'Listing', 'Somewhere', :category, :starts, :price, 10, 10, "
     ":origin, :destination, :arrives, :source, :external_id)"
 )
 

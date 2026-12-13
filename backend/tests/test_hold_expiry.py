@@ -110,6 +110,7 @@ def test_two_sweepers_at_once_release_every_seat_exactly_once(committed_db) -> N
                 starts_at=NOW + timedelta(days=1),
                 ticket_price=Decimal("100.00"),
                 seats_available=0,
+                seat_capacity=holds_per_event * 2,  # every seat is held
             )
             for n in range(events)
         ]
