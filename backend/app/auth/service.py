@@ -7,10 +7,16 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
+from app.auth.google import GoogleIdentity, GoogleVerifier, InvalidGoogleTokenError
 from app.auth.models import User
 from app.auth.repository import UserStore
 from app.auth.signup import PendingSignupStore, ThrottleStore
-from app.core.errors import BadRequestError, InvalidCredentialsError, TooManyRequestsError
+from app.core.errors import (
+    BadRequestError,
+    ConflictError,
+    InvalidCredentialsError,
+    TooManyRequestsError,
+)
 from app.core.security import hash_password, verify_password
 from app.core.tokens import create_access_token
 from app.email.sender import EmailMessage
@@ -32,8 +38,10 @@ class AuthService:
     def login(self, *, email: str, password: str) -> str:
         """Return an access token, or raise the same error for any bad email/password pair."""
         user = self.users.get_by_email(email)
-        password_ok = verify_password(password, user.password_hash if user else _DUMMY_HASH)
-        if user is None or not password_ok:
+        # No user, or a Google-only user: still run bcrypt so every failure takes the same time.
+        stored = user.password_hash if user and user.password_hash else _DUMMY_HASH
+        password_ok = verify_password(password, stored)
+        if user is None or user.password_hash is None or not password_ok:
             raise InvalidCredentialsError("Incorrect email or password.")
         return create_access_token(user.id, user.role)
 
@@ -158,3 +166,56 @@ def _account_exists(email: str) -> EmailMessage:
             "you can ignore this email."
         ),
     )
+
+
+class GoogleLinkNotAllowedError(ConflictError):
+    code = "GOOGLE_LINK_NOT_ALLOWED"
+
+
+class GoogleSignInService:
+    """Sign in (or up) with Google. Google has proven the email, so no code is needed."""
+
+    def __init__(
+        self,
+        *,
+        users: UserStore,
+        pending: PendingSignupStore,
+        verifier: GoogleVerifier,
+        commit: Callable[[], None],
+    ) -> None:
+        self.users, self.pending, self.verifier, self.commit = users, pending, verifier, commit
+
+    def sign_in(self, credential: str) -> str:
+        identity = self.verifier.verify(credential)
+        if not identity.email_verified:
+            raise InvalidGoogleTokenError("That Google sign-in didn't check out.")
+        email = identity.email.strip().lower()
+
+        user = self.users.get_by_google_sub(identity.sub)
+        if user is None:
+            user = self.users.get_by_email(email)
+            if user is not None:
+                if not _may_link(user, email, identity):
+                    raise GoogleLinkNotAllowedError(
+                        "An account with this email already exists. Log in with your password."
+                    )
+                self.users.link_google(user, identity.sub)  # never changes the role
+            else:
+                user = self.users.create(
+                    name=identity.name or email,
+                    email=email,
+                    password_hash=None,
+                    role="user",
+                    google_sub=identity.sub,
+                )
+        # Google proved the inbox, so any half-finished password sign-up for it is void.
+        self.pending.remove(email)
+        self.commit()
+        return create_access_token(user.id, user.role)
+
+
+def _may_link(user: User, email: str, identity: GoogleIdentity) -> bool:
+    """Google is the authority for gmail.com and Workspace (hd) addresses only. Admins are
+    never linked, so a Google account can't become a way into the admin panel."""
+    google_owned = email.endswith("@gmail.com") or bool(identity.hd)
+    return google_owned and user.role != "admin"

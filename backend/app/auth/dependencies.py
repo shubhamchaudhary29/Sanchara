@@ -6,11 +6,12 @@ from typing import Annotated
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.auth.google import GoogleAuthVerifier, GoogleVerifier
 from app.auth.models import User
 from app.auth.repository import UserRepository
 from app.core.config import get_settings
 from app.core.db import DbSession
-from app.core.errors import ForbiddenError, UnauthenticatedError
+from app.core.errors import ForbiddenError, ServiceUnavailableError, UnauthenticatedError
 from app.core.tokens import decode_access_token
 from app.email.quota import EmailQuotaRepository
 from app.email.sender import ConsoleSender, EmailSender, EmailSendFailed, Mailer, SmtpSender
@@ -67,3 +68,15 @@ def get_mailer(db: DbSession) -> Mailer:
 
 
 MailerDep = Annotated[Mailer, Depends(get_mailer)]
+
+
+def get_google_verifier() -> GoogleVerifier:
+    client_id = get_settings().google_client_id
+    if not client_id:
+        raise ServiceUnavailableError(
+            "Google sign-in isn't set up on this server.", code="GOOGLE_SIGNIN_DISABLED"
+        )
+    return GoogleAuthVerifier(client_id)
+
+
+GoogleVerifierDep = Annotated[GoogleVerifier, Depends(get_google_verifier)]

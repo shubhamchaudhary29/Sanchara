@@ -45,3 +45,7 @@ class VerifyEmailRequest(BaseModel):
 
 class ResendCodeRequest(BaseModel):
     email: EmailStr
+
+
+class GoogleSignInRequest(BaseModel):
+    credential: str = Field(min_length=1, max_length=4096)

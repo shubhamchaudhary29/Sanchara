@@ -14,7 +14,17 @@ from app.core.errors import ConflictError
 class UserStore(Protocol):
     def get_by_email(self, email: str) -> User | None: ...
     def get_by_id(self, user_id: uuid.UUID) -> User | None: ...
-    def create(self, *, name: str, email: str, password_hash: str, role: str = "user") -> User: ...
+    def create(
+        self,
+        *,
+        name: str,
+        email: str,
+        password_hash: str | None,
+        role: str = "user",
+        google_sub: str | None = None,
+    ) -> User: ...
+    def get_by_google_sub(self, sub: str) -> User | None: ...
+    def link_google(self, user: User, sub: str) -> None: ...
 
 
 class UserRepository:
@@ -27,8 +37,29 @@ class UserRepository:
     def get_by_id(self, user_id: uuid.UUID) -> User | None:
         return self.session.get(User, user_id)
 
-    def create(self, *, name: str, email: str, password_hash: str, role: str = "user") -> User:
-        user = User(name=name, email=email.strip().lower(), password_hash=password_hash, role=role)
+    def get_by_google_sub(self, sub: str) -> User | None:
+        return self.session.scalar(select(User).where(User.google_sub == sub))
+
+    def link_google(self, user: User, sub: str) -> None:
+        user.google_sub = sub
+        self.session.flush()
+
+    def create(
+        self,
+        *,
+        name: str,
+        email: str,
+        password_hash: str | None,
+        role: str = "user",
+        google_sub: str | None = None,
+    ) -> User:
+        user = User(
+            name=name,
+            email=email.strip().lower(),
+            password_hash=password_hash,
+            role=role,
+            google_sub=google_sub,
+        )
         try:
             # A savepoint, so a duplicate rolls back only this insert.
             with self.session.begin_nested():

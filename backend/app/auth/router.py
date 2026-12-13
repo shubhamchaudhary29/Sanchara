@@ -1,17 +1,18 @@
 from fastapi import APIRouter, status
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import MailerDep
+from app.auth.dependencies import GoogleVerifierDep, MailerDep
 from app.auth.repository import UserRepository
 from app.auth.schemas import (
     CheckInboxOut,
+    GoogleSignInRequest,
     LoginRequest,
     RegisterRequest,
     ResendCodeRequest,
     TokenOut,
     VerifyEmailRequest,
 )
-from app.auth.service import AuthService, SignupService
+from app.auth.service import AuthService, GoogleSignInService, SignupService
 from app.auth.signup import EmailThrottleRepository, PendingSignupRepository
 from app.core.config import get_settings
 from app.core.db import DbSession
@@ -52,3 +53,16 @@ def resend_code(body: ResendCodeRequest, db: DbSession, mailer: MailerDep) -> Ch
 def login(body: LoginRequest, db: DbSession) -> TokenOut:
     token = AuthService(UserRepository(db)).login(email=body.email, password=body.password)
     return TokenOut(access_token=token)
+
+
+@router.post("/google", response_model=TokenOut)
+def google_sign_in(
+    body: GoogleSignInRequest, db: DbSession, verifier: GoogleVerifierDep
+) -> TokenOut:
+    service = GoogleSignInService(
+        users=UserRepository(db),
+        pending=PendingSignupRepository(db),
+        verifier=verifier,
+        commit=db.commit,
+    )
+    return TokenOut(access_token=service.sign_in(body.credential))
