@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
+import { useAuth } from './auth/AuthContext'
 import { CATEGORIES } from './lib/categories'
 import CategorySection from './components/CategorySection'
 import Layout from './components/Layout'
@@ -7,6 +8,7 @@ import AdminPage from './pages/AdminPage'
 import JourneyBookPage from './pages/journeys/JourneyBookPage'
 import JourneysPage from './pages/journeys/JourneysPage'
 import HomePage from './pages/HomePage'
+import LandingPage from './pages/LandingPage'
 import SellPage from './pages/vendor/SellPage'
 import VendorDashboard from './pages/vendor/VendorDashboard'
 import MovieBookPage from './pages/movies/MovieBookPage'
@@ -18,6 +20,12 @@ import RegisterPage from './pages/RegisterPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
 import { NotFoundPage } from './pages/StatusPage'
 
+/** The front door: a landing page for visitors, the booking tiles once you're logged in. */
+function Front() {
+  const { isLoggedIn } = useAuth()
+  return isLoggedIn ? <HomePage /> : <LandingPage />
+}
+
 export default function App() {
   return (
     <Routes>
@@ -25,8 +33,8 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/" element={<Front />} />
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<HomePage />} />
           {CATEGORIES.map((c) => (
             <Route key={c.key} path={c.path} element={<CategorySection category={c.key} />}>
               {c.key === 'movie' ? (
