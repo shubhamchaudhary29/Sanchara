@@ -4,6 +4,7 @@ import { ApiError } from '../api'
 import type { EventInput } from '../api/admin'
 import { TRANSPORT } from '../api/types'
 import type { Category, Event } from '../api/types'
+import { categoryLabel } from '../lib/format'
 import { Alert, Button, Field } from './ui'
 
 type Values = Record<
@@ -56,8 +57,11 @@ export default function EventForm({
   event,
   onSubmit,
   onCancel,
+  categories = ['movie', 'train', 'bus', 'flight'],
 }: {
   event?: Event
+  /** The categories that may be picked; a vendor only gets the ones it was approved for. */
+  categories?: Category[]
   onSubmit: (input: EventInput) => Promise<unknown>
   onCancel: () => void
 }) {
@@ -66,7 +70,7 @@ export default function EventForm({
     code: event?.code ?? '',
     name: event?.name ?? '',
     venue: event?.venue ?? '',
-    category: event?.category ?? 'movie',
+    category: event?.category ?? categories[0],
     starts: event ? toLocalInput(event.starts_at) : '',
     price: event ? String(Number(event.ticket_price)) : '',
     seats: '',
@@ -134,10 +138,7 @@ export default function EventForm({
           <label htmlFor="category" className="block text-sm font-semibold">Category</label>
           <select id="category" value={values.category} onChange={set('category')}
             className="w-full rounded-xl border border-line bg-card px-4 py-2.5 text-base outline-none focus:border-saffron">
-            <option value="movie">Movie</option>
-            <option value="train">Train</option>
-            <option value="bus">Bus</option>
-            <option value="flight">Flight</option>
+            {categories.map((c) => <option key={c} value={c}>{categoryLabel[c]}</option>)}
           </select>
         </div>
         <Field id="starts" label="Starts at" type="datetime-local" value={values.starts}
