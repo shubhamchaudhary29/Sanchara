@@ -459,3 +459,48 @@ Sending is throttled per email in its own table, `email_throttle`: `email` (prim
   - a closing call to action
 - Browsing stays behind login, as before. The landing page is the front door.
 
+## v2.5: security hardening (from the full-repository review)
+
+An independent review found these problems. Each one becomes a ticket with its tests written first.
+
+**Sign-up can't be hijacked.** `POST /api/auth/verify-email` now takes `{email, code, password}`. The account is created only if the code is right **and** the password matches the one stored for the pending sign-up; a wrong password counts as a wrong guess (400 `INVALID_CODE`).
+
+Why: registering again still replaces a pending sign-up's password and sends a new code. Without the password check, an attacker could re-register your address with their own password while you were verifying, and you'd unknowingly create the account with their password. Now the owner of the inbox can't create an account with a password they don't know, and the attacker can't finish without the code. The frontend carries the password from Register to the verify page in memory, and asks for it again after a refresh.
+
+**Rate limits.** A `rate_limits(key, window_start, hits)` table is updated with one atomic upsert per request. Going over a limit returns 429 `TOO_MANY_ATTEMPTS` with `details.retry_after`.
+
+| Endpoint | Limit |
+| --- | --- |
+| Login: failures per email | 10 per 15 min |
+| Login: attempts per client IP | 30 per 15 min |
+| Verify-email and Google sign-in, per IP | 30 per 15 min |
+| Register and resend, per IP | 10 per hour |
+
+The client IP is the socket peer (`request.client.host`). Behind a proxy, it should come from a header the proxy sets; that isn't configured here.
+
+**The email allowance is split.** `EMAIL_DAILY_CAP` (400) is now shared between two kinds of email: sign-up codes can use at most `EMAIL_CODE_SHARE` (300) of it, and ticket emails always have the rest. Spamming sign-ups can't block ticket emails, and per-IP limits make the code share hard to exhaust.
+
+**No line breaks in listing text.** `name`, `venue`, `origin`, `destination` and `operator` reject control characters (422). Ticket emails also strip them from the subject. In the email retry job, any error on one booking releases its claim and moves on, so a single bad booking can't stop the others.
+
+**Passwords are at most 72 bytes** (bcrypt's limit). Anything longer is a 422 on `password`, never a 500.
+
+**Secrets are checked at startup.**
+
+- The API refuses to start if `JWT_SECRET` is shorter than 32 characters or is the example value.
+- Sign-up codes use their own key, derived from the JWT secret with HMAC (`"sanchara/signup-codes"`).
+- `seed_admin` refuses an `ADMIN_PASSWORD` shorter than 12 characters or equal to the example.
+
+**Log out everywhere.** `users.tokens_valid_after timestamptz NULL`. Every request rejects a token issued (`iat`) before that time, with 401. `POST /api/auth/logout-all` sets it to now, which ends every session on every device; the account menu has a button for it. Tokens now carry `iat` with microsecond precision (`iat_us`), so a token issued in the same second as a logout-all is still told apart.
+
+**Security headers on every API response:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on `/api/auth/*`. `/docs` and `/openapi.json` are served only when `EXPOSE_DOCS=true` (the default for dev).
+
+**No seat hoarding.** A user can hold at most 3 unpaid bookings across all shows at once; a 4th is 409 `TOO_MANY_HOLDS`. Gmail addresses are compared in their canonical form, without dots or a `+tag` in the local part and with `googlemail.com` treated as `gmail.com`. This is stored as `users.email_canonical` (unique) and `pending_signups.email_canonical`, so `a.sha+1@gmail.com` is the same person as `asha@gmail.com`.
+
+**Smaller fixes**
+
+- **Idempotency-Key:** the same key with a different show, count or seats is 422 `IDEMPOTENCY_KEY_REUSED`, instead of silently returning the old booking.
+- **Request ids:** `X-Request-ID` is used only if it matches `[A-Za-z0-9._-]{1,64}`; otherwise a new id is generated.
+- **Other people's bookings:** cancelling or paying for one returns 404, the same as a booking that doesn't exist.
+- **Google keys:** the Google verifier reuses one cached HTTP session to fetch Google's keys.
+- **Seat race test:** a test fires two parallel requests for the same seat labels and expects exactly one 201 and one 409 `SEAT_TAKEN`.
+

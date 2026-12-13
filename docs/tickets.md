@@ -914,3 +914,120 @@ Re-planned on 13 Dec after the owner's feedback; TB-50 to TB-55 were re-scoped b
 
 - [ ] README covers v2.4 with screenshots from a live run
 - [ ] Test numbers match a real run
+
+## TB-82 · KAN-92 · Design: security hardening
+
+- Branch: `docs/TB-82-security-design`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2.5
+
+- [ ] design.md has the v2.5 section; tickets.md and CLAUDE.md list TB-82 to TB-93
+
+## TB-83 · KAN-93 · Sign-up can't be hijacked
+
+- Branch: `fix/TB-83-signup-hijack`
+- PR base: `v2`
+- Category: Backend + Frontend · Priority: Must · v2.5
+
+- [ ] Test: verify needs the pending sign-up's password; a re-register by someone else can't set the account's password
+- [ ] Test: a wrong password counts as a guess
+- [ ] Test (frontend): the verify page sends the password from Register, and asks for it after a refresh
+
+## TB-84 · KAN-94 · Rate limits on login, verify and Google
+
+- Branch: `feat/TB-84-auth-rate-limits`
+- PR base: `v2`
+- Category: Backend + Frontend · Priority: Must · v2.5
+
+- [ ] Test: 10 failed logins per email in 15 min, then 429 with retry_after; a success doesn't count
+- [ ] Test: 30 login attempts per IP in 15 min
+- [ ] Test: verify-email and Google limited per IP
+- [ ] Test: limits are atomic under parallel requests
+- [ ] Test (frontend): a 429 on login shows inline with the wait
+
+## TB-85 · KAN-95 · Sign-up spam limits and a reserved ticket allowance
+
+- Branch: `feat/TB-85-signup-spam-limits`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.5
+
+- [ ] Test: register and resend limited to 10 per IP per hour
+- [ ] Test: sign-up codes can't use more than EMAIL_CODE_SHARE; ticket emails still go out
+
+## TB-86 · KAN-96 · No line breaks in listings; one bad ticket email can't stop the rest
+
+- Branch: `fix/TB-86-email-poison-pill`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.5
+
+- [ ] Test: control characters in name, venue, origin, destination, operator are 422 (admin and vendor)
+- [ ] Test: the ticket subject never contains a line break
+- [ ] Test: an unexpected error on one ticket email releases it and the retry job carries on
+
+## TB-87 · KAN-97 · Passwords over 72 bytes
+
+- Branch: `fix/TB-87-long-passwords`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.5
+
+- [ ] Test: register with more than 72 bytes is 422 on password, not 500
+- [ ] Test: login with a very long password is the generic 401
+
+## TB-88 · KAN-98 · Refuse weak secrets
+
+- Branch: `fix/TB-88-weak-secrets`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.5
+
+- [ ] Test: settings refuse a JWT_SECRET under 32 characters or the example value
+- [ ] Test: sign-up codes use a derived key, not the JWT secret itself
+- [ ] Test: seed_admin refuses a weak or example ADMIN_PASSWORD
+
+## TB-89 · KAN-99 · Log out everywhere and security headers
+
+- Branch: `feat/TB-89-logout-all-and-headers`
+- PR base: `v2`
+- Category: Backend + Frontend · Priority: Must · v2.5
+
+- [ ] Test: logout-all makes older tokens 401; a new login works
+- [ ] Test: security headers on API responses; no-store on auth
+- [ ] Test: /docs only when EXPOSE_DOCS
+- [ ] Test (frontend): Log out everywhere in the account menu
+
+## TB-90 · KAN-100 · No seat hoarding
+
+- Branch: `feat/TB-90-no-seat-hoarding`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.5
+
+- [ ] Test: a 4th unpaid hold across shows is 409 TOO_MANY_HOLDS
+- [ ] Test: Gmail dots and +tags map to one account at sign-up
+- [ ] Test: migration backfills email_canonical and keeps it unique
+
+## TB-91 · KAN-101 · Smaller fixes from the review
+
+- Branch: `fix/TB-91-review-small-fixes`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.5
+
+- [ ] Test: the same Idempotency-Key with a different body is 422 IDEMPOTENCY_KEY_REUSED
+- [ ] Test: a bad X-Request-ID is replaced
+- [ ] Test: someone else's booking is 404 on cancel and pay
+- [ ] Test: two parallel requests for the same seats give one 201 and one 409
+
+## TB-92 · KAN-102 · Google key fetch reuses one session
+
+- Branch: `fix/TB-92-google-session`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.5
+
+- [ ] Test: the verifier builds its transport once and reuses it
+
+## TB-93 · KAN-103 · README: security section and test numbers
+
+- Branch: `docs/TB-93-security-readme`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2.5
+
+- [ ] README explains the hardening and what is still out of scope
+- [ ] Test numbers match a real run
