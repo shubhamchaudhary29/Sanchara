@@ -207,3 +207,26 @@ def pay_client(db_session: Session, gateway) -> Iterator[TestClient]:
     app.dependency_overrides[get_gateway] = lambda: gateway
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def make_vendor(db_session: Session, make_user):
+    """make_vendor(status="verified", categories=["bus"]) -> (vendor, auth headers)."""
+
+    def _make(status: str = "verified", categories: list[str] | None = None, name="Shree Travels"):
+        user, headers = make_user()
+        from app.vendors.models import Vendor
+
+        vendor = Vendor(
+            user_id=user.id,
+            business_name=name,
+            contact_phone="9810012345",
+            categories=categories or ["bus", "train"],
+            status=status,
+            status_reason="Earlier reason" if status in ("rejected", "suspended") else None,
+        )
+        db_session.add(vendor)
+        db_session.flush()
+        return vendor, headers
+
+    return _make

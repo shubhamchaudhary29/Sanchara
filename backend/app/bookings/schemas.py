@@ -85,3 +85,19 @@ class MyBookingPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class SeatOut(BaseModel):
+    label: str
+    row: int
+    col: int
+    taken: bool
+
+
+class SeatMapOut(BaseModel):
+    scheme: str
+    rows: int
+    columns: int
+    aisles_after: list[int]
+    picks: str  # "customer" picks on the map, or the "server" assigns
+    seats: list[SeatOut]

@@ -12,6 +12,7 @@ from app.bookings.schemas import (
     MyBookingPage,
     PaymentOut,
     RefundOut,
+    SeatMapOut,
 )
 from app.bookings.service import BookingService
 from app.core.db import DbSession
@@ -113,3 +114,8 @@ def cancel_booking(
         refunds = RefundService(_service(db), PaymentRepository(db), gateway, commit=db.commit)
         booking = refunds.cancel(booking_id=booking_id, user_id=user.id)
     return BookingOut.model_validate(booking)
+
+
+@router.get("/events/{event_id}/seats", response_model=SeatMapOut)
+def seat_map(event_id: uuid.UUID, db: DbSession, _: CurrentUser) -> SeatMapOut:
+    return SeatMapOut.model_validate(_service(db).seat_map(event_id))
