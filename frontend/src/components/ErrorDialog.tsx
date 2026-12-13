@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API_ERROR_EVENT, ApiError } from '../api'
@@ -47,12 +48,20 @@ export default function ErrorDialog() {
     ;(returnFocus.current as HTMLElement | null)?.focus?.()
   }
 
+  // aria-modal alone doesn't stop Tab reaching the page behind; inert does.
+  useEffect(() => {
+    if (!error) return
+    const behind = [...document.body.children].filter((el) => !el.hasAttribute('data-error-dialog'))
+    for (const el of behind) el.setAttribute('inert', '')
+    return () => behind.forEach((el) => el.removeAttribute('inert'))
+  }, [error])
+
   if (!error) return null
   const copy = copyFor(error)
   const code = error.status === 0 ? 'Offline' : String(error.status)
 
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4">
+  return createPortal(
+    <div data-error-dialog="" className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4">
       <div
         role="alertdialog"
         aria-modal="true"
@@ -80,6 +89,7 @@ export default function ErrorDialog() {
           <p className="mt-4 text-xs text-ink-soft">Reference: {error.requestId}</p>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -86,9 +86,9 @@ export default function MoviePage() {
           </div>
 
           <div className="space-y-4">
-            {[...cinemas.entries()].map(([venue, list]) => (
-              <article key={venue} aria-labelledby={`cinema-${venue}`} className="rounded-3xl bg-white/5 p-5 ring-1 ring-white/10">
-                <h3 id={`cinema-${venue}`} className="text-xl font-bold">{venue}</h3>
+            {[...cinemas.entries()].map(([venue, list], i) => (
+              <article key={venue} aria-labelledby={`cinema-${i}`} className="rounded-3xl bg-white/5 p-5 ring-1 ring-white/10">
+                <h3 id={`cinema-${i}`} className="text-xl font-bold">{venue}</h3>
                 <p className="text-sm opacity-80">From {formatPrice(Math.min(...list.map((s) => Number(s.ticket_price))))}</p>
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {list.map((s) => <li key={s.id}><Showtime show={s} /></li>)}

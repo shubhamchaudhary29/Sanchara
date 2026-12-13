@@ -11,7 +11,8 @@ export function ProtectedRoute() {
 
 export function AdminRoute() {
   const { isLoggedIn, isAdmin } = useAuth()
-  if (!isLoggedIn) return <Navigate to="/login" replace />
+  const location = useLocation()
+  if (!isLoggedIn) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   if (!isAdmin) return <ForbiddenPage />
   return <Outlet />
 }
