@@ -22,7 +22,11 @@ export function bookSeats(eventId: string, choice: { seats: string[] } | { ticke
 export const fetchSeatMap = (eventId: string) => api.request<SeatMap>(`/api/events/${eventId}/seats`, { quiet: true })
 
 // Quiet: My Bookings shows its own error with a Retry button.
-export const fetchMyBookings = () => api.request<Page<MyBooking>>('/api/bookings/me?limit=50', { quiet: true })
+export type When = 'upcoming' | 'past'
+
+/** Upcoming or past bookings; the server decides which is which by its own clock. */
+export const fetchMyBookings = (when: When) =>
+  api.request<Page<MyBooking>>(`/api/bookings/me?limit=50&when=${when}`, { quiet: true })
 
 export type CheckoutResult = {
   razorpay_payment_id: string

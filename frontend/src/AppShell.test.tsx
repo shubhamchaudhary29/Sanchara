@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from './test/fixtures'
 import { renderApp } from './test/renderApp'
@@ -48,12 +49,18 @@ describe('app shell', () => {
     expect(container.querySelectorAll('[data-category]')).toHaveLength(1)
   })
 
-  it('keeps the account menu out of the main navigation', () => {
+  it('keeps the account menu out of the main navigation', async () => {
     logInAs('admin')
     renderApp('/')
 
     const nav = screen.getByRole('navigation', { name: /main/i })
     expect(within(nav).queryByRole('link', { name: /admin/i })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /admin/i })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /admin/i })).not.toBeInTheDocument() // tucked in the menu
+
+    await userEvent.click(screen.getByRole('button', { name: /account menu/i }))
+
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: /admin/i })).toHaveAttribute('href', '/admin')
+    expect(within(menu).getByRole('menuitem', { name: /log out/i })).toBeInTheDocument()
   })
 })

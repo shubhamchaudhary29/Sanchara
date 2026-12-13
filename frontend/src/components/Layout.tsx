@@ -1,7 +1,8 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { CATEGORIES } from '../lib/categories'
 import CategoryIcon from './CategoryIcon'
+import AccountMenu from './AccountMenu'
 import ErrorDialog from './ErrorDialog'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -10,13 +11,12 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
   }`
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold sm:min-h-0 sm:flex-row sm:rounded-full sm:px-4 sm:py-2 sm:text-sm ${
+  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center text-[11px] leading-tight font-semibold whitespace-nowrap sm:min-h-0 sm:flex-row sm:rounded-full sm:px-4 sm:py-2 sm:text-sm ${
     isActive ? 'text-saffron-dark sm:bg-ink sm:text-paper' : 'text-ink-soft hover:text-ink'
   }`
 
 export default function Layout() {
-  const { isLoggedIn, isAdmin, logout } = useAuth()
-  const navigate = useNavigate()
+  const { isLoggedIn } = useAuth()
 
   return (
     <div className="min-h-screen">
@@ -40,21 +40,12 @@ export default function Layout() {
                     {c.label}
                   </NavLink>
                 ))}
-                <NavLink to="/bookings" className={navClass}>My bookings</NavLink>
+                <NavLink to="/bookings" className={navClass}>
+                  <TicketIcon />
+                  My bookings
+                </NavLink>
               </nav>
-              <div className="flex items-center gap-1">
-                {isAdmin ? (
-                  <NavLink to="/admin" className={linkClass}>Admin</NavLink>
-                ) : (
-                  <NavLink to="/sell" className={linkClass}>Sell on Sanchara</NavLink>
-                )}
-                <button
-                  onClick={() => { logout(); navigate('/login') }}
-                  className="rounded-full px-4 py-2 text-sm font-semibold text-ink-soft hover:text-rose"
-                >
-                  Log out
-                </button>
-              </div>
+              <AccountMenu />
             </>
           ) : (
             <nav className="flex gap-1">
@@ -72,5 +63,14 @@ export default function Layout() {
         Movie titles from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
       </footer>
     </div>
+  )
+}
+
+function TicketIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 sm:hidden" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z" strokeLinejoin="round" />
+      <path d="M14 7v10" strokeDasharray="2 2" />
+    </svg>
   )
 }
