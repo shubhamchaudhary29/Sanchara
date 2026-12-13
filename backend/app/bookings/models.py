@@ -58,6 +58,13 @@ class Booking(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     provider_order_id: Mapped[str | None] = mapped_column(String(64), unique=True, default=None)
     amount_paise: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    # The ticket email: claimed by one sender at a time, stamped once it went out.
+    confirmation_claimed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    confirmation_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
     currency: Mapped[str] = mapped_column(String(3), default="INR", server_default="INR")
 
     event: Mapped[Event] = relationship(lazy="raise")

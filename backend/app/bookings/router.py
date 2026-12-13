@@ -1,9 +1,11 @@
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Response, status
 
 from app.auth.dependencies import CurrentUser
+from app.bookings.confirmation import get_confirmation_sender
 from app.bookings.repository import BookingRepository
 from app.bookings.schemas import (
     BookingOut,
@@ -43,6 +45,8 @@ def book_tickets(
     user: CurrentUser,
     response: Response,
     gateway: Annotated[PaymentGateway | None, Depends(get_gateway)],
+    background: BackgroundTasks,
+    send_ticket: Annotated[Callable[[uuid.UUID], object], Depends(get_confirmation_sender)],
     idempotency_key: Annotated[str | None, Header(max_length=100)] = None,
 ) -> BookingOut:
     request = {
@@ -60,6 +64,9 @@ def book_tickets(
         booking, created, payment = checkout.book(**request)
     if not created:
         response.status_code = status.HTTP_200_OK
+    if booking.status == "confirmed":
+        # After the response (and the commit): the claim makes a replay send nothing more.
+        background.add_task(send_ticket, booking.id)
     out = BookingOut.model_validate(booking)
     out.payment = payment and PaymentOut.model_validate(payment)
     return out

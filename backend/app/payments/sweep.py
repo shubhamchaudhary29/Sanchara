@@ -81,9 +81,29 @@ def sweep(session: Session, gateway: PaymentGateway | None, now: datetime) -> Sw
     return report
 
 
+def email_tickets(session: Session, now: datetime) -> int:
+    """Retry ticket emails that never went out (runs with or without payments)."""
+    from app.bookings.confirmation import (
+        ConfirmationMailer,
+        ConfirmationRepository,
+        send_due_confirmations,
+    )
+    from app.email.factory import build_mailer
+    from app.email.sender import EmailSendFailed
+
+    repo = ConfirmationRepository(session)
+    try:
+        mailer = ConfirmationMailer(repo, build_mailer(session), commit=session.commit)
+    except EmailSendFailed:
+        return 0  # email isn't set up; nothing to retry with
+    return send_due_confirmations(mailer, repo, now=now)
+
+
 def main() -> None:
     with sessionmaker(bind=get_engine())() as session:
-        print(sweep(session, get_gateway(), datetime.now(UTC)))
+        now = datetime.now(UTC)
+        report = sweep(session, get_gateway(), now)
+        print(report, f"Emailed {email_tickets(session, now)} tickets.")
 
 
 if __name__ == "__main__":

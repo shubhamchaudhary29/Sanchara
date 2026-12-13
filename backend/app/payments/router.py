@@ -1,10 +1,12 @@
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel, Field
 
 from app.auth.dependencies import CurrentUser
+from app.bookings.confirmation import get_confirmation_sender
 from app.bookings.repository import BookingRepository
 from app.bookings.schemas import BookingOut
 from app.core.db import DbSession
@@ -29,6 +31,8 @@ def verify_payment(
     db: DbSession,
     user: CurrentUser,
     gateway: Annotated[PaymentGateway | None, Depends(get_gateway)],
+    background: BackgroundTasks,
+    send_ticket: Annotated[Callable[[uuid.UUID], object], Depends(get_confirmation_sender)],
 ) -> BookingOut:
     if gateway is None:
         raise ServiceUnavailableError("Payments are switched off.", code="PAYMENT_UNAVAILABLE")
@@ -41,4 +45,6 @@ def verify_payment(
         payment_id=body.razorpay_payment_id,
         signature=body.razorpay_signature,
     )
+    if booking.status == "confirmed":
+        background.add_task(send_ticket, booking.id)  # after the commit; sent at most once
     return BookingOut.model_validate(booking)
