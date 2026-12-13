@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -41,7 +41,7 @@ class BookingStore(Protocol):
     def cancel_if_allowed(
         self, booking_id: uuid.UUID, user_id: uuid.UUID, *, now: datetime
     ) -> tuple[int, uuid.UUID] | None: ...
-    def release_seats(self, event_id: uuid.UUID, seats: int) -> None: ...
+    def release_seats(self, booking_id: uuid.UUID, event_id: uuid.UUID, seats: int) -> None: ...
     def expire_hold(self, booking_id: uuid.UUID) -> bool: ...
     def expire_holds(
         self, *, now: datetime, event_id: uuid.UUID | None = None, batch: int = 100
@@ -131,7 +131,10 @@ class BookingRepository:
         ).first()
         return (row.tickets, row.event_id) if row else None
 
-    def release_seats(self, event_id: uuid.UUID, seats: int) -> None:
+    def release_seats(self, booking_id: uuid.UUID, event_id: uuid.UUID, seats: int) -> None:
+        """Free a booking's seats: delete its seat rows and put the count back, in the caller's
+        transaction, right after the guarded status change that makes this happen only once."""
+        self.session.execute(delete(BookingSeat).where(BookingSeat.booking_id == booking_id))
         self.session.execute(
             update(Event)
             .where(Event.id == event_id)
@@ -151,7 +154,7 @@ class BookingRepository:
         ).first()
         if row is None:
             return False
-        self.release_seats(row.event_id, row.tickets)
+        self.release_seats(booking_id, row.event_id, row.tickets)
         return True
 
     def attach_order(self, booking_id: uuid.UUID, order_id: str) -> None:
@@ -186,7 +189,10 @@ class BookingRepository:
                 expired AS (
                     UPDATE bookings SET status = 'expired'
                     WHERE id IN (SELECT id FROM due)
-                    RETURNING event_id, tickets
+                    RETURNING id, event_id, tickets
+                ),
+                freed AS (
+                    DELETE FROM booking_seats WHERE booking_id IN (SELECT id FROM expired)
                 ),
                 released AS (
                     UPDATE events SET seats_available = events.seats_available + freed.seats
@@ -219,14 +225,6 @@ class BookingRepository:
     def hold_seats(self, booking: Booking, labels: list[str]) -> None:
         """Give the booking these seats. Rows left by bookings that are no longer live are
         cleared first (the event row is locked, so nobody else is choosing seats here)."""
-        self.session.execute(
-            text(
-                "DELETE FROM booking_seats bs USING bookings b "
-                "WHERE bs.booking_id = b.id AND bs.event_id = :e "
-                "AND b.status NOT IN ('pending_payment', 'confirmed')"
-            ),
-            {"e": booking.event_id},
-        )
         taken = sorted(set(labels) & self.taken_seats(booking.event_id), key=labels.index)
         if taken:
             raise SeatTaken(taken)

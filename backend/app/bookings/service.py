@@ -150,7 +150,7 @@ class BookingService:
             raise self._why_not_cancelled(booking_id, user_id, now)
         tickets, event_id = cancelled
         # Same transaction as the status change, so seats come back exactly once.
-        self.bookings.release_seats(event_id, tickets)
+        self.bookings.release_seats(booking_id, event_id, tickets)
         return self.bookings.get(booking_id)
 
     def _why_not_cancelled(
