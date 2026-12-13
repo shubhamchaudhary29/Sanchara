@@ -840,3 +840,77 @@ Re-planned on 13 Dec after the owner's feedback; TB-50 to TB-55 were re-scoped b
 
 - [ ] README explains Gmail app password and Google OAuth client setup
 - [ ] Test numbers match a real run
+
+## TB-75 · KAN-85 · Design: v2.4
+
+- Branch: `docs/TB-75-v24-design`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2.4
+
+- [ ] design.md has the v2.4 sections; tickets.md and CLAUDE.md list TB-75 to TB-81
+
+## TB-76 · KAN-86 · Email the ticket once a booking is confirmed
+
+- Branch: `feat/TB-76-confirmation-email`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.4
+
+- [ ] Test: booking with payments off emails the ticket once, after the response
+- [ ] Test: an idempotent replay sends no second email
+- [ ] Test: payment verify emails once
+- [ ] Test: a failed send releases the claim and the sweep retries it
+- [ ] Test: a stale claim (over 10 min) is retried; a fresh one is not
+- [ ] Test: pending, cancelled and expired bookings are never mailed
+- [ ] Test: a failed send never fails the booking
+- [ ] Test: sender logs mask the address and omit the body
+
+## TB-77 · KAN-87 · Booked pop-up
+
+- Branch: `feat/TB-77-booked-popup`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.4
+
+- [ ] Test: a confirmed booking shows the category's 'booked' pop-up with its summary
+- [ ] Test: View ticket is focused and closes the pop-up; Esc closes it
+- [ ] Test: no pop-up while the booking waits for payment; it appears after paying
+
+## TB-78 · KAN-88 · Upcoming and past bookings
+
+- Branch: `feat/TB-78-bookings-when-filter`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.4
+
+- [ ] Test: when=upcoming returns live pending and confirmed bookings of events not yet started
+- [ ] Test: when=past returns cancelled, expired and started ones
+- [ ] Test: totals are per filter; no filter keeps today's behaviour
+- [ ] Test: an unknown value is 422
+
+## TB-79 · KAN-89 · Tidy My bookings and the header
+
+- Branch: `feat/TB-79-tidy-bookings-and-header`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.4
+
+- [ ] Test: Upcoming and Past & cancelled tabs with counts, fetched with when=
+- [ ] Test: a long seat list is shortened, full list in the accessible name
+- [ ] Test: opening a row shows the ticket with Pay now and Cancel
+- [ ] Test: the account menu holds Sell or Admin and Log out; the main nav keeps 5 links
+
+## TB-80 · KAN-90 · Landing page
+
+- Branch: `feat/TB-80-landing-page`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.4
+
+- [ ] Test: a visitor at / sees the landing page with Get started and Log in
+- [ ] Test: a logged-in user at / sees the category tiles
+- [ ] Test: a category link while logged out goes to login and back after
+
+## TB-81 · KAN-91 · README, screenshots and live run
+
+- Branch: `docs/TB-81-v24-readme`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2.4
+
+- [ ] README covers v2.4 with screenshots from a live run
+- [ ] Test numbers match a real run

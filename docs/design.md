@@ -402,3 +402,60 @@ Sending is throttled per email in its own table, `email_throttle`: `email` (prim
 - Code errors are 400s and show inline.
 - "Continue with Google" appears on the login and register pages only when `VITE_GOOGLE_CLIENT_ID` is set. It loads Google's script from `accounts.google.com/gsi/client`.
 
+## v2.4: booked pop-up and email, a tidier My bookings, a landing page
+
+**Confirmation email.**
+
+- The confirmation email is **at-least-once**, not exactly-once: SMTP can't promise exactly-once.
+- `bookings` gains two columns: `confirmation_claimed_at` and `confirmation_sent_at`, both `timestamptz NULL`.
+- After a confirmation **commits**, the router schedules `send_confirmation(booking_id)` as a background task. It runs after the response, in its own session, so the 201/200 never waits on SMTP. The three router-level hooks are: book (payments off), payment verify, and the sweeper after reconcile.
+- The task claims the email in one statement: `UPDATE bookings SET confirmation_claimed_at = now() WHERE id = :id AND status = 'confirmed' AND confirmation_sent_at IS NULL AND (confirmation_claimed_at IS NULL OR confirmation_claimed_at < now() - interval '10 minutes') RETURNING ...`. It then commits and sends.
+- **Send succeeds:** `confirmation_sent_at = now()`.
+- **Send fails, or the daily cap is reached:** `confirmation_claimed_at = NULL`, so a later attempt can take it.
+- **Sweep retry:** `make sweep` gains an email step that runs whether or not payments are configured. It retries confirmed bookings for events that haven't started, have no `confirmation_sent_at`, and either no claim or a claim older than 10 minutes. Up to 50 per run.
+- A failed email never fails or rolls back a booking. Cancelled or expired bookings are never mailed, because the claim requires `status = 'confirmed'`.
+- **Email content:**
+  - subject: "Your flight is booked: 6E 2134" (show, train, bus or flight)
+  - name, venue, date and time (IST)
+  - seats ("berths" for trains)
+  - tickets and total
+  - booking ref (first 8 characters of the id)
+  - a link to My bookings
+- **Privacy:** sender logs mask the address (`s•••@gmail.com`) and never log message bodies.
+
+**Booked pop-up.**
+
+- When BookFlow reaches a confirmed booking (straight away, or after paying), a `role="dialog"` modal shows a check mark and a headline in the category's own words:
+  - "Yay! Your flight is booked"
+  - "Your show is booked"
+  - "Your train is booked"
+  - "Your bus is booked"
+- Below the headline: the summary, "A copy is on its way to your inbox.", and two buttons:
+  - **View ticket**: focused by default; closes the modal to show the ticket behind it
+  - **My bookings**
+- Esc closes the modal and focus stays inside it. The check mark animates only without `prefers-reduced-motion`. The JWT carries no email address.
+
+**My bookings.**
+
+- `GET /api/bookings/me` takes `when=upcoming|past`; without it, all bookings are returned as before.
+  - **upcoming:** status `pending_payment` or `confirmed`, and the event hasn't started
+  - **past:** everything else
+- Both are decided by the server's clock. Each page reports its own `total`.
+- **The page:**
+  - tabs **Upcoming** and **Past & cancelled**, each with its count
+  - one compact row per booking: date block, name and venue, seats (more than 6 shown as "A1, A2, A3 +7 more", with the full list in the accessible name), total, and status in words
+  - the booking ref is visible on the row
+  - opening a row shows the full ticket with **Pay now** and **Cancel**. A pending row also shows **Pay now** inline.
+- **Header:** Sell on Sanchara, Admin and Log out move into an account menu (a button with the user's initial). The phone tab bar says "Bookings", with a ticket icon.
+
+**Landing page.**
+
+- `/` is public. Visitors see a landing page; logged-in users see the four category tiles.
+- **The landing page:**
+  - hero with **Get started** (`/register`) and **Log in**
+  - the four categories as display cards
+  - "How it works" in three steps
+  - one line on why it's safe: seats can't be double-booked
+  - a closing call to action
+- Browsing stays behind login, as before. The landing page is the front door.
+
