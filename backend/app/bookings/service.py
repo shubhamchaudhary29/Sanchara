@@ -2,18 +2,13 @@
 
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import datetime
 
-from app.bookings.models import Booking
+from app.bookings.models import Booking, BookingStatus
 from app.bookings.repository import BookingStore, DuplicateIdempotencyKey
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
+from app.core.paging import cap_page_size, utc_now
 from app.events.repository import EventStore
-
-MAX_PAGE_SIZE = 100
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 class BookingService:
@@ -21,7 +16,7 @@ class BookingService:
         self,
         events: EventStore,
         bookings: BookingStore,
-        now: Callable[[], datetime] = _utc_now,
+        now: Callable[[], datetime] = utc_now,
     ) -> None:
         self.events = events
         self.bookings = bookings
@@ -53,7 +48,7 @@ class BookingService:
                         tickets=tickets,
                         unit_price=price,
                         total_price=price * tickets,
-                        status="confirmed",
+                        status=BookingStatus.CONFIRMED,
                         idempotency_key=idempotency_key,
                     )
                 )
@@ -66,7 +61,7 @@ class BookingService:
     def list_mine(
         self, user_id: uuid.UUID, *, limit: int, offset: int
     ) -> tuple[list[Booking], int, int]:
-        limit = min(limit, MAX_PAGE_SIZE)
+        limit = cap_page_size(limit)
         bookings, total = self.bookings.list_for_user(user_id, limit=limit, offset=offset)
         return bookings, total, limit
 
@@ -88,7 +83,7 @@ class BookingService:
             return NotFoundError("Booking not found.")
         if booking.user_id != user_id:
             return ForbiddenError("You can only cancel your own bookings.")
-        if booking.status == "cancelled":
+        if booking.status == BookingStatus.CANCELLED:
             return ConflictError("This booking is already cancelled.", code="ALREADY_CANCELLED")
         return ConflictError(
             "This event has already started, so the booking can't be cancelled.",

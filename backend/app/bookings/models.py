@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from enum import StrEnum
 
 from sqlalchemy import (
     CheckConstraint,
@@ -20,6 +21,13 @@ from app.core.db import Base
 from app.events.models import Event
 
 
+class BookingStatus(StrEnum):
+    """The two states a booking can be in. Stored as plain text; the CHECK constraint matches."""
+
+    CONFIRMED = "confirmed"
+    CANCELLED = "cancelled"
+
+
 class Booking(Base):
     __tablename__ = "bookings"
     __table_args__ = (
@@ -36,7 +44,7 @@ class Booking(Base):
     # The ticket price at the moment of booking, so later price changes never alter this booking.
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
-    status: Mapped[str] = mapped_column(String(10), default="confirmed")
+    status: Mapped[str] = mapped_column(String(10), default=BookingStatus.CONFIRMED)
     booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     idempotency_key: Mapped[str | None] = mapped_column(String(100), default=None)

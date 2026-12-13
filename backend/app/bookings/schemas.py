@@ -4,6 +4,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, computed_field
 
+from app.bookings.models import BookingStatus
+
 
 class BookRequest(BaseModel):
     # StrictInt: "2", 2.5 and null are rejected instead of being coerced.
@@ -41,7 +43,7 @@ class MyBookingOut(BookingOut):
     @computed_field
     @property
     def can_cancel(self) -> bool:
-        return self.status == "confirmed" and self.event.starts_at > datetime.now(UTC)
+        return self.status == BookingStatus.CONFIRMED and self.event.starts_at > datetime.now(UTC)
 
 
 class MyBookingPage(BaseModel):

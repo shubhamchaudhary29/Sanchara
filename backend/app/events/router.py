@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Response, status
 
 from app.auth.dependencies import AdminUser, CurrentUser
 from app.core.db import DbSession
+from app.events.models import Event
 from app.events.repository import EventRepository
 from app.events.schemas import (
     AddSeatsRequest,
@@ -31,6 +32,15 @@ def create_event(body: EventCreate, db: DbSession, _: AdminUser) -> EventOut:
     return EventOut.model_validate(_service(db).create(body))
 
 
+def _page(events: list[Event], total: int, limit: int, offset: int) -> EventPage:
+    return EventPage(
+        items=[EventOut.model_validate(e) for e in events],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
 Limit = Annotated[int, Query(ge=1, description="Page size; values above 100 are capped at 100.")]
 Offset = Annotated[int, Query(ge=0)]
 
@@ -38,12 +48,7 @@ Offset = Annotated[int, Query(ge=0)]
 @router.get("", response_model=EventPage)
 def list_events(db: DbSession, _: CurrentUser, limit: Limit = 20, offset: Offset = 0) -> EventPage:
     events, total, applied_limit = _service(db).list_upcoming(limit=limit, offset=offset)
-    return EventPage(
-        items=[EventOut.model_validate(e) for e in events],
-        total=total,
-        limit=applied_limit,
-        offset=offset,
-    )
+    return _page(events, total, applied_limit, offset)
 
 
 @router.get("/search", response_model=EventPage)
@@ -70,12 +75,7 @@ def search_events(
         max_price=max_price,
     )
     events, total, applied_limit = _service(db).search(filters, limit=limit, offset=offset)
-    return EventPage(
-        items=[EventOut.model_validate(e) for e in events],
-        total=total,
-        limit=applied_limit,
-        offset=offset,
-    )
+    return _page(events, total, applied_limit, offset)
 
 
 @router.put("/{event_id}", response_model=EventOut)
