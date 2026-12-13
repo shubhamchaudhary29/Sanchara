@@ -46,5 +46,6 @@ def verify_payment(
         signature=body.razorpay_signature,
     )
     if booking.status == "confirmed":
-        background.add_task(send_ticket, booking.id)  # after the commit; sent at most once
+        db.commit()  # background tasks run before get_db commits; the task must see this booking
+        background.add_task(send_ticket, booking.id)  # sent at most once
     return BookingOut.model_validate(booking)
