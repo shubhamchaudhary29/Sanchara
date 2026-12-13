@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/sanchara"
     jwt_secret: str = Field(alias="JWT_SECRET")
-    jwt_ttl_minutes: int = 60
+    jwt_ttl_minutes: int = 7 * 24 * 60  # a login lasts 7 days
     # Comma-separated list of browser origins allowed to call the API.
     cors_origins: str = "http://localhost:5173"
     # Payments: "none" confirms bookings at once (v1 behaviour); "razorpay" takes payment first.
