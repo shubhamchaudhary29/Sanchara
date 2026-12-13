@@ -12,7 +12,7 @@ from app.bookings.repository import (
     SeatTaken,
     When,
 )
-from app.core.errors import ConflictError, DomainValidationError, ForbiddenError, NotFoundError
+from app.core.errors import ConflictError, DomainValidationError, NotFoundError
 from app.events.repository import EventStore
 from app.events.seating import SCHEMES, labels, lowest_free, positions
 from app.payments.money import to_paise
@@ -56,6 +56,12 @@ class BookingService:
         if idempotency_key:
             existing = self.bookings.get_by_key(user_id, idempotency_key)
             if existing is not None:
+                if not _same_request(existing, event_id, tickets, seats):
+                    raise DomainValidationError(
+                        "This Idempotency-Key was already used for a different booking. "
+                        "Use a new key for a new booking.",
+                        code="IDEMPOTENCY_KEY_REUSED",
+                    )
                 return existing, False
         now = self.now()
         # Expired holds on this event go back on sale first, so they never turn a buyer away,
@@ -199,7 +205,8 @@ class BookingService:
         if booking is None:
             return NotFoundError("Booking not found.")
         if booking.user_id != user_id:
-            return ForbiddenError("You can only cancel your own bookings.")
+            # Same answer as a missing booking, so ids can't be probed.
+            return NotFoundError("Booking not found.")
         if booking.status == "cancelled":
             return ConflictError("This booking is already cancelled.", code="ALREADY_CANCELLED")
         if booking.status == "pending_payment":
@@ -229,3 +236,12 @@ class BookingService:
             code="NOT_ENOUGH_SEATS",
             details={"requested": tickets, "available": event.seats_available},
         )
+
+
+def _same_request(
+    booking: Booking, event_id: uuid.UUID, tickets: int, seats: list[str] | None
+) -> bool:
+    """Is this a true repeat of the request that made `booking`?"""
+    if booking.event_id != event_id or booking.tickets != tickets:
+        return False
+    return seats is None or sorted(seats) == sorted(booking.seat_labels or [])

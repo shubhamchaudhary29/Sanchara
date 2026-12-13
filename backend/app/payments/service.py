@@ -9,7 +9,6 @@ from app.bookings.repository import BookingStore
 from app.core.errors import (
     BadRequestError,
     ConflictError,
-    ForbiddenError,
     NotFoundError,
     ServiceUnavailableError,
 )
@@ -44,7 +43,7 @@ class PaymentService:
         if booking is None:
             raise NotFoundError("Booking not found.")
         if booking.user_id != user_id:
-            raise ForbiddenError("You can only pay for your own bookings.")
+            raise NotFoundError("Booking not found.")  # same as missing: ids can't be probed
         order_id = booking.provider_order_id
         # Signed against the order WE stored, never one the browser could choose.
         if order_id is None or not self.gateway.signature_is_valid(order_id, payment_id, signature):
