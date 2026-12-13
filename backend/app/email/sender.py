@@ -1,0 +1,95 @@
+"""Sending mail behind a Protocol, so tests and dev never touch a real mail server."""
+
+import logging
+import smtplib
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.message import EmailMessage as MimeMessage
+from typing import Protocol
+
+from app.core.errors import ServiceUnavailableError
+from app.email.quota import EmailQuotaRepository
+
+log = logging.getLogger("sanchara.email")
+
+SMTP_TIMEOUT_SECONDS = 10
+
+
+class EmailSendFailed(ServiceUnavailableError):
+    code = "EMAIL_SEND_FAILED"
+
+
+@dataclass(frozen=True)
+class EmailMessage:
+    to: str
+    subject: str
+    text: str
+
+
+class EmailSender(Protocol):
+    def send(self, message: EmailMessage) -> None: ...
+
+
+class ConsoleSender:
+    """Dev and test sender: keeps the mail and writes it to the log, where you can read the code."""
+
+    def __init__(self) -> None:
+        self.sent: list[EmailMessage] = []
+
+    def send(self, message: EmailMessage) -> None:
+        self.sent.append(message)
+        log.info("Email to %s: %s\n%s", message.to, message.subject, message.text)
+
+
+class SmtpSender:
+    """Gmail (or any SMTP server) over STARTTLS on port 587."""
+
+    def __init__(
+        self,
+        *,
+        host: str,
+        port: int,
+        user: str,
+        password: str,
+        sender: str,
+        smtp_factory: Callable[..., smtplib.SMTP] = smtplib.SMTP,
+    ) -> None:
+        self._host, self._port = host, port
+        self._user, self._password, self._sender = user, password, sender
+        self._smtp = smtp_factory
+
+    def send(self, message: EmailMessage) -> None:
+        mime = MimeMessage()
+        mime["From"] = self._sender
+        mime["To"] = message.to
+        mime["Subject"] = message.subject
+        mime.set_content(message.text)
+        try:
+            with self._smtp(self._host, self._port, timeout=SMTP_TIMEOUT_SECONDS) as server:
+                server.starttls()
+                server.login(self._user, self._password)
+                server.send_message(mime)
+        except (smtplib.SMTPException, OSError) as exc:
+            log.warning("Email to %s failed: %s", message.to, exc)
+            raise EmailSendFailed("We couldn't send the email. Please try again.") from exc
+
+
+class Mailer:
+    """Sends through `sender` while today's shared quota lasts (protects the Gmail limit)."""
+
+    def __init__(
+        self,
+        sender: EmailSender,
+        quota: EmailQuotaRepository,
+        *,
+        cap: int,
+        commit: Callable[[], None],
+    ) -> None:
+        self._sender, self._quota, self._cap, self._commit = sender, quota, cap, commit
+
+    def send(self, message: EmailMessage) -> None:
+        if not self._quota.reserve(datetime.now(UTC).date(), cap=self._cap):
+            raise EmailSendFailed("We've hit today's email limit. Please try again tomorrow.")
+        self._commit()  # count the send before the slow network call
+        self._sender.send(message)
