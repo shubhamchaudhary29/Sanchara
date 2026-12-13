@@ -13,7 +13,7 @@ from app.bookings.repository import (
 )
 from app.core.errors import ConflictError, DomainValidationError, ForbiddenError, NotFoundError
 from app.events.repository import EventStore
-from app.events.seating import SCHEMES, labels, lowest_free
+from app.events.seating import SCHEMES, labels, lowest_free, positions
 from app.payments.money import to_paise
 
 MAX_PAGE_SIZE = 100
@@ -126,6 +126,26 @@ class BookingService:
                 code="INVALID_SEAT",
                 details=[{"field": "seats", "message": ", ".join(unknown)}],
             )
+
+    def seat_map(self, event_id: uuid.UUID) -> dict:
+        """The layout of a listing anyone can book, with taken seats marked (holds count)."""
+        event = self.events.get_listed(event_id)
+        if event is None:
+            raise NotFoundError("Event not found.")
+        scheme = SCHEMES[event.category]
+        taken = self.bookings.taken_seats(event_id)
+        seats = positions(event.category, event.seat_capacity)
+        return {
+            "scheme": event.category,
+            "rows": (seats[-1][0] + 1) if seats else 0,
+            "columns": scheme.columns,
+            "aisles_after": list(scheme.aisles_after),
+            "picks": "customer" if scheme.customer_picks else "server",
+            "seats": [
+                {"label": label, "row": row, "col": col, "taken": label in taken}
+                for row, col, label in seats
+            ],
+        }
 
     def _refuse_second_hold(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         held = self.bookings.pending_for(user_id, event_id)
