@@ -46,7 +46,7 @@ class Settings(BaseSettings):
         # Hosted Postgres (Neon, Vercel) hands out postgres:// URLs; SQLAlchemy needs the driver.
         for prefix in ("postgres://", "postgresql://"):
             if url.startswith(prefix):
-                return "postgresql+psycopg://" + url[len(prefix):]
+                return "postgresql+psycopg://" + url[len(prefix) :]
         return url
 
     @property
