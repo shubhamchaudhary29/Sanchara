@@ -77,7 +77,7 @@ python -m venv backend/.venv && source backend/.venv/bin/activate
 make install
 make migrate
 make seed                          # optional: demo events, an admin and a user
-make run                           # API on http://localhost:8000, docs at http://localhost:8000/docs
+make run                           # API on http://localhost:8000 (docs at /docs when EXPOSE_DOCS=true)
 
 # 3. Frontend (in a second terminal)
 make web                           # app on http://localhost:5173
@@ -149,7 +149,7 @@ Without the demo data, create the first admin with `python -m app.seed_admin` (i
 ## Tests
 
 ```bash
-make test        # backend: 428 tests on real Postgres, 97% coverage
+make test        # backend: 436 tests on real Postgres, 96% coverage
 make web-test    # frontend: lint, strict type check and build, 109 tests
 ```
 
@@ -184,7 +184,7 @@ All endpoints except the sign-up and login ones and health need `Authorization: 
 | `POST /api/bookings/{id}/cancel` | the booker | Cancel before departure, once; a paid booking is refunded in full |
 | `GET /api/health` | anyone | Liveness and database check |
 
-Interactive docs are at `/docs` when the API is running. Every status code, error code and edge-case decision is in **[docs/design.md](docs/design.md)**.
+Interactive docs are at `/docs` when the API runs with `EXPOSE_DOCS=true` (`.env.example` sets it; it's off by default). Every status code, error code and edge-case decision is in **[docs/design.md](docs/design.md)**.
 
 ## v2: categories, imported data and payments
 
@@ -301,15 +301,15 @@ A login now lasts 7 days. The honest trade-off: there are no refresh tokens and 
 
 ## v2.5: a security pass over the whole repository
 
-I asked for a review of the whole repository that looked for security and architecture faults, then fixed every finding test-first (TB-82 to TB-92). The ones that mattered most:
+I asked for a review of the whole repository that looked for security and architecture faults, then fixed every finding test-first (TB-82 to TB-92, then TB-94). The ones that mattered most:
 
 - **Sign-up hijack.** An attacker could re-register your address with their own password while you were verifying, and your code would then create the account with *their* password. Now verifying needs the password as well as the code.
-- **No limit on login attempts.** Login now allows 10 failures per email and 30 attempts per IP per 15 minutes, and verify-email and Google sign-in are limited per IP. Hits are counted atomically *before* the password is checked, so parallel guesses can't slip past.
+- **No limit on login attempts.** Login now allows 10 failures per email from one IP, 100 per email from anywhere, and 30 attempts per IP per 15 minutes, and verify-email and Google sign-in are limited per IP. Hits are counted atomically *before* the password is checked, so parallel guesses can't slip past.
 - **One listing could stop every ticket email.** A line break in a listing name made the email subject raise an error that blocked the retry loop. Listing text now refuses control characters, the subject is forced onto one line, and one failing email can't stop the rest.
 - **Sign-up spam could switch sign-up off for the day.** Sign-up is now limited per IP, and sign-up codes may use only part of the daily email cap, so ticket emails always go out.
 - **Long passwords crashed sign-up.** Anything over 72 bytes (bcrypt's limit) is now a clear 422 instead of a 500.
 - **Weak secrets were accepted.** The API refuses a short or example `JWT_SECRET`, sign-up codes use their own derived key, and `seed_admin` refuses a weak admin password.
-- **A 7-day token couldn't be cancelled.** **Log out everywhere** (account menu) now ends every session on every device. API responses carry `nosniff`, `DENY` and `no-referrer` headers, auth responses aren't cached, and `/docs` can be switched off with `EXPOSE_DOCS=false`.
+- **A 7-day token couldn't be cancelled.** **Log out everywhere** (account menu) now ends every session on every device. API responses carry `nosniff`, `DENY` and `no-referrer` headers, auth responses aren't cached, and `/docs` is off unless `EXPOSE_DOCS=true`.
 - **Seat hoarding.** One person can hold at most 3 unpaid bookings across all shows, and Gmail dots, `+tags` and googlemail.com count as one inbox, so one person can't open several accounts with aliases.
 - **Smaller fixes:**
   - An Idempotency-Key reused for a different booking is refused.
@@ -318,7 +318,16 @@ I asked for a review of the whole repository that looked for security and archit
   - Google's keys are fetched over one reused session.
   - A test now fires two parallel bookings for the same seats and checks that exactly one wins.
 
-**What's checked and what isn't.** Every fix has tests, and a live check against a running API confirmed the main ones: the security headers, a 422 for a long password and for a listing name with a line break, a 401 for an old token after "log out everywhere", 429 on the 11th failed login, and `/docs` served only when exposed. Still not done: a Content-Security-Policy, which belongs on whatever serves the built frontend in production; trusting a proxy's client-IP header, needed before running behind one; and CAPTCHA for public sign-up.
+**Checking the fixes.** A second agent, one that hadn't written the fixes, then tried to break them. It found two bugs my own fixes had added, and both are fixed in TB-94:
+- the per-email login limit let anyone lock the real owner out, so failures are now counted per email *and* IP, with a high email-only ceiling
+- the Gmail alias rule broke Google sign-in for accounts saved with dots
+
+TB-94 also fixed three more of its findings:
+- register now takes the same time whether the account exists or not
+- re-registering can no longer overwrite someone's sign-up while their code is live
+- a replayed booking at the 3-hold cap returns the original booking
+
+**What's checked and what isn't.** Every fix has tests, and a live check against a running API confirmed the main ones: the security headers, a 422 for a long password and for a listing name with a line break, a 401 for an old token after "log out everywhere", 429 on the 11th failed login, and `/docs` served only when exposed. Still not done: a Content-Security-Policy and frame headers, which belong on whatever serves the built frontend in production; security headers on unhandled 500s; trusting a proxy's client-IP header, needed before running behind one; plus-address aliases outside Gmail; and CAPTCHA for public sign-up.
 
 ## How it was built
 
