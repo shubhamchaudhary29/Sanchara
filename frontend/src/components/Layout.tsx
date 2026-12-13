@@ -43,7 +43,11 @@ export default function Layout() {
                 <NavLink to="/bookings" className={navClass}>My bookings</NavLink>
               </nav>
               <div className="flex items-center gap-1">
-                {isAdmin && <NavLink to="/admin" className={linkClass}>Admin</NavLink>}
+                {isAdmin ? (
+                  <NavLink to="/admin" className={linkClass}>Admin</NavLink>
+                ) : (
+                  <NavLink to="/sell" className={linkClass}>Sell on Sanchara</NavLink>
+                )}
                 <button
                   onClick={() => { logout(); navigate('/login') }}
                   className="rounded-full px-4 py-2 text-sm font-semibold text-ink-soft hover:text-rose"
