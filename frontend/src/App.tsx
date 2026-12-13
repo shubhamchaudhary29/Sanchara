@@ -1,8 +1,11 @@
 import { Route, Routes } from 'react-router-dom'
+import { CATEGORIES } from './lib/categories'
+import CategorySection from './components/CategorySection'
 import Layout from './components/Layout'
 import { AdminRoute, ProtectedRoute } from './components/ProtectedRoute'
 import AdminPage from './pages/AdminPage'
 import EventsPage from './pages/EventsPage'
+import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import MyBookingsPage from './pages/MyBookingsPage'
 import RegisterPage from './pages/RegisterPage'
@@ -15,7 +18,12 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<EventsPage />} />
+          <Route path="/" element={<HomePage />} />
+          {CATEGORIES.map((c) => (
+            <Route key={c.key} path={c.path} element={<CategorySection category={c.key} />}>
+              <Route index element={<EventsPage category={c.key} />} />
+            </Route>
+          ))}
           <Route path="/bookings" element={<MyBookingsPage />} />
         </Route>
         <Route element={<AdminRoute />}>
