@@ -1,4 +1,4 @@
-"""Vercel build step: bring the database schema up to date and fill an empty database with demo data.
+"""Vercel build step: migrate the database and fill an empty one with demo data.
 
 Runs once per deploy (see [tool.vercel.scripts] in pyproject.toml), never on a request.
 """
