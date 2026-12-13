@@ -11,7 +11,16 @@ USER = {"name": "Asha", "email": "asha@example.com", "password": "secret123"}
 
 
 def register(client: TestClient) -> dict:
-    return client.post("/api/auth/register", json=USER).json()
+    """A verified account, created directly: sign-up now needs an emailed code."""
+    from app.auth.repository import UserRepository
+    from app.core.db import get_db
+    from app.core.security import hash_password
+
+    db = client.app.dependency_overrides[get_db]()
+    user = UserRepository(db).create(
+        name=USER["name"], email=USER["email"], password_hash=hash_password(USER["password"])
+    )
+    return {"id": str(user.id)}
 
 
 def test_valid_login_returns_a_signed_token_for_that_user(client: TestClient) -> None:
