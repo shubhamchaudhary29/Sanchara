@@ -53,11 +53,13 @@ class CheckoutService:
         event_id: uuid.UUID,
         tickets: int,
         idempotency_key: str | None = None,
+        seats: list[str] | None = None,
     ) -> tuple[Booking, bool, PaymentDetails | None]:
         booking, created = self.booking_service.book(
             user_id=user_id,
             event_id=event_id,
             tickets=tickets,
+            seats=seats,
             idempotency_key=idempotency_key,
             hold_until=self.now() + HOLD,
         )

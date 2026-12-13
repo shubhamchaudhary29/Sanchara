@@ -47,7 +47,8 @@ def book_tickets(
     request = {
         "user_id": user.id,
         "event_id": event_id,
-        "tickets": body.tickets,
+        "tickets": body.count,
+        "seats": body.seats,
         "idempotency_key": idempotency_key,
     }
     payment = None
