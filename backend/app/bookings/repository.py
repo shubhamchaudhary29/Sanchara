@@ -36,6 +36,8 @@ class BookingStore(Protocol):
     def add(self, booking: Booking) -> Booking: ...
     def get_by_key(self, user_id: uuid.UUID, key: str) -> Booking | None: ...
     def pending_for(self, user_id: uuid.UUID, event_id: uuid.UUID) -> Booking | None: ...
+    def lock_user(self, user_id: uuid.UUID) -> None: ...
+    def live_holds(self, user_id: uuid.UUID, now: datetime) -> int: ...
     def savepoint(self) -> AbstractContextManager: ...
     def list_for_user(
         self,
@@ -84,6 +86,24 @@ class BookingRepository:
     def get_by_key(self, user_id: uuid.UUID, key: str) -> Booking | None:
         return self.session.scalar(
             select(Booking).where(Booking.user_id == user_id, Booking.idempotency_key == key)
+        )
+
+    def lock_user(self, user_id: uuid.UUID) -> None:
+        """Until commit, one booking request at a time for this user."""
+        self.session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+            {"k": f"holds:{user_id}"},
+        )
+
+    def live_holds(self, user_id: uuid.UUID, now: datetime) -> int:
+        return self.session.scalar(
+            select(func.count())
+            .select_from(Booking)
+            .where(
+                Booking.user_id == user_id,
+                Booking.status == "pending_payment",
+                Booking.expires_at > now,
+            )
         )
 
     def pending_for(self, user_id: uuid.UUID, event_id: uuid.UUID) -> Booking | None:

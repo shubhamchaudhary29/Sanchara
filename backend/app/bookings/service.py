@@ -24,6 +24,9 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+MAX_HOLDS = 3
+
+
 class BookingService:
     def __init__(
         self,
@@ -59,6 +62,8 @@ class BookingService:
         # including the buyer whose own hold just ran out.
         self.bookings.expire_holds(now=now, event_id=event_id)
         self._refuse_second_hold(user_id, event_id)
+        if hold_until is not None:
+            self._refuse_too_many_holds(user_id, now)
         try:
             with self.bookings.savepoint():
                 price = self.events.reserve_seats(event_id, tickets, now=now)
@@ -147,6 +152,17 @@ class BookingService:
                 for row, col, label in seats
             ],
         }
+
+    def _refuse_too_many_holds(self, user_id: uuid.UUID, now: datetime) -> None:
+        """At most MAX_HOLDS unpaid bookings at once, across all shows, so nobody can sit on
+        seats everywhere. A per-user lock makes parallel requests count one at a time."""
+        self.bookings.lock_user(user_id)
+        if self.bookings.live_holds(user_id, now) >= MAX_HOLDS:
+            raise ConflictError(
+                f"You already have {MAX_HOLDS} bookings waiting for payment. "
+                "Pay for one or let it lapse first.",
+                code="TOO_MANY_HOLDS",
+            )
 
     def _refuse_second_hold(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         held = self.bookings.pending_for(user_id, event_id)
