@@ -1,15 +1,50 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api'
 import { addSeats, createEvent, deleteEvent, fetchAdminEvents, updateEvent } from '../api/admin'
 import type { Event } from '../api/types'
 import EventForm from '../components/EventForm'
 import { Alert, Button } from '../components/ui'
 import { formatDateTime, formatPrice } from '../lib/format'
+import VendorsTab from './admin/VendorsTab'
+
+const TABS = [
+  ['listings', 'Listings'],
+  ['vendors', 'Vendors'],
+] as const
+
+export default function AdminPage() {
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'vendors' ? 'vendors' : 'listings'
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-4xl font-bold">Admin</h1>
+      <div role="tablist" aria-label="Admin sections" className="flex gap-2">
+        {TABS.map(([key, label]) => (
+          <button
+            key={key}
+            role="tab"
+            type="button"
+            aria-selected={tab === key}
+            onClick={() => setParams(key === 'listings' ? {} : { tab: key })}
+            className={`rounded-full px-6 py-3 text-base font-semibold ${tab === key ? 'bg-ink text-paper' : 'ring-1 ring-line hover:ring-ink-soft'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={tab === 'vendors' ? 'Vendors' : 'Listings'}>
+        {tab === 'vendors' ? <VendorsTab /> : <ListingsTab />}
+      </div>
+    </div>
+  )
+}
 
 type Editing = { mode: 'create' } | { mode: 'edit'; event: Event } | null
 
-export default function AdminPage() {
+function ListingsTab() {
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: ['admin-events'], queryFn: fetchAdminEvents })
   const [editing, setEditing] = useState<Editing>(null)
@@ -22,10 +57,7 @@ export default function AdminPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-4xl font-bold">Admin</h1>
-          <p className="mt-1 text-ink-soft">Create, edit and remove events, and release more seats.</p>
-        </div>
+        <p className="text-ink-soft">Create, edit and remove events, and release more seats.</p>
         {!editing && <Button onClick={() => setEditing({ mode: 'create' })}>New event</Button>}
       </div>
 
