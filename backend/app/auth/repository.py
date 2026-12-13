@@ -1,6 +1,7 @@
 """All SQL for users."""
 
 import uuid
+from datetime import datetime
 from typing import Protocol
 
 from sqlalchemy import select
@@ -42,6 +43,10 @@ class UserRepository:
 
     def link_google(self, user: User, sub: str) -> None:
         user.google_sub = sub
+        self.session.flush()
+
+    def end_all_sessions(self, user: User, *, now: datetime) -> None:
+        user.tokens_valid_after = now
         self.session.flush()
 
     def create(

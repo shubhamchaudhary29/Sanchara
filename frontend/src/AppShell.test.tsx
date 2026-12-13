@@ -61,6 +61,6 @@ describe('app shell', () => {
 
     const menu = screen.getByRole('menu')
     expect(within(menu).getByRole('menuitem', { name: /admin/i })).toHaveAttribute('href', '/admin')
-    expect(within(menu).getByRole('menuitem', { name: /log out/i })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: /^log out$/i })).toBeInTheDocument()
   })
 })

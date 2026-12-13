@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Request, status
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import GoogleVerifierDep, MailerDep
+from app.auth.dependencies import CurrentUser, GoogleVerifierDep, MailerDep
 from app.auth.repository import UserRepository
 from app.auth.schemas import (
     CheckInboxOut,
@@ -109,3 +109,9 @@ def google_sign_in(
         commit=db.commit,
     )
     return TokenOut(access_token=service.sign_in(body.credential))
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+def logout_everywhere(user: CurrentUser, db: DbSession) -> None:
+    """End every session of this account, on every device. Logging in again works as normal."""
+    UserRepository(db).end_all_sessions(user, now=datetime.now(UTC))

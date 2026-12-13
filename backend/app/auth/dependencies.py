@@ -12,7 +12,7 @@ from app.auth.repository import UserRepository
 from app.core.config import get_settings
 from app.core.db import DbSession
 from app.core.errors import ForbiddenError, ServiceUnavailableError, UnauthenticatedError
-from app.core.tokens import decode_access_token
+from app.core.tokens import decode_access_token, issued_at_us
 from app.email.factory import build_mailer
 from app.email.sender import Mailer
 
@@ -34,6 +34,10 @@ def get_current_user(
     user = UserRepository(db).get_by_id(user_id)
     if user is None:
         raise UnauthenticatedError("Invalid authentication token.")
+    if user.tokens_valid_after is not None:
+        cutoff_us = int(user.tokens_valid_after.timestamp() * 1_000_000)
+        if issued_at_us(claims) < cutoff_us:
+            raise UnauthenticatedError("You were logged out everywhere. Please log in again.")
     return user
 
 

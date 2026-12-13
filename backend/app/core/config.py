@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     email_from: str | None = None
     email_daily_cap: int = 400
+    # Interactive API docs at /docs and the schema at /openapi.json. Turn off in production.
+    expose_docs: bool = True
     # Of that, sign-up codes may use at most this many; the rest is kept for ticket emails.
     email_code_share: int = 300
     # Google sign-in: the OAuth client id from Google Cloud. Unset turns Google sign-in off.
