@@ -113,8 +113,24 @@ class EventFilters:
     category: str | None = None
     origin: str | None = None
     destination: str | None = None
+    movie: str | None = None  # exact title, any case (a movie's own page)
     on_date: date | None = None
     date_from: date | None = None
     date_to: date | None = None
     min_price: Decimal | None = None
     max_price: Decimal | None = None
+
+
+class MovieOut(BaseModel):
+    title: str
+    next_show: datetime
+    from_price: Money
+    shows: int
+    cinemas: int
+
+
+class MoviePage(BaseModel):
+    items: list[MovieOut]
+    total: int
+    limit: int
+    offset: int
