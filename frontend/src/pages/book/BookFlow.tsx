@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../api'
 import { bookSeats, fetchMyBookings, fetchSeatMap } from '../../api/bookings'
@@ -8,6 +8,7 @@ import Ticket from '../../components/Ticket'
 import { Alert, Button } from '../../components/ui'
 import { formatDateTime, formatPrice, formatTime } from '../../lib/format'
 import { CheckoutClosed, payForBooking } from '../../lib/payments'
+import BookedDialog from './BookedDialog'
 import SeatPicker from './SeatPicker'
 
 const MAX_PER_BOOKING = 10
@@ -30,6 +31,7 @@ export default function BookFlow({ event }: { event: Event }) {
   const [key, setKey] = useState(newKey) // one per attempt; a retry of the same attempt reuses it
   const [taken, setTaken] = useState<string[]>([])
   const [booking, setBooking] = useState<Booking | null>(null)
+  const [celebrate, setCelebrate] = useState(false)
 
   const max = Math.min(event.seats_available, MAX_PER_BOOKING)
   // Each step moves focus to its heading, so screen readers hear that the page moved on.
@@ -40,8 +42,9 @@ export default function BookFlow({ event }: { event: Event }) {
       firstStep.current = false
       return
     }
+    if (celebrate) return // the pop-up takes focus; closing it brings focus back here
     stepHeading.current?.focus()
-  }, [step])
+  }, [step, celebrate])
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['seat-map', event.id] })
@@ -67,6 +70,7 @@ export default function BookFlow({ event }: { event: Event }) {
     onSuccess: (b) => {
       setBooking(b)
       setStep(b.status === 'confirmed' ? 'done' : 'review')
+      setCelebrate(b.status === 'confirmed')
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'SEAT_TAKEN') {
@@ -84,6 +88,7 @@ export default function BookFlow({ event }: { event: Event }) {
     onSuccess: (b) => {
       setBooking(b)
       setStep('done')
+      setCelebrate(b.status === 'confirmed')
     },
     onSettled: refresh,
   })
@@ -105,6 +110,7 @@ export default function BookFlow({ event }: { event: Event }) {
     setSelected((s) => (s.includes(label) ? s.filter((x) => x !== label) : [...s, label].slice(-count)))
   }
 
+  const closeCelebration = useCallback(() => setCelebrate(false), [])
   const price = Number(event.ticket_price)
   const header = (
     <div>
@@ -132,6 +138,7 @@ export default function BookFlow({ event }: { event: Event }) {
       <div className="mx-auto max-w-2xl space-y-5">
         <h3 ref={stepHeading} tabIndex={-1} className="text-center font-display text-4xl font-bold outline-none">You're going!</h3>
         <Ticket booking={booking} event={event} />
+        {celebrate && <BookedDialog booking={booking} event={event} onClose={closeCelebration} />}
         <div className="text-center">
           <Link to="/bookings" className="inline-block rounded-full bg-[var(--accent)] px-6 py-3 font-semibold text-[var(--on-accent)]">
             All my bookings
