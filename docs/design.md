@@ -339,10 +339,9 @@ CSS variables set by `data-category` on the section.
 | `code_hash` | | HMAC-SHA256 of the code, keyed with the JWT secret |
 | `code_expires_at` | | now + 10 min |
 | `attempts` | `int` | guesses against the current code |
-| `sends_on` | `date` | |
-| `sends_today` | `int` | |
-| `last_sent_at` | | |
 | `created_at` | | |
+
+Sending is throttled per email in its own table, `email_throttle`: `email` (primary key), `last_sent_at`, `sends_on` (date) and `sends_today` (int). The throttle is separate from `pending_signups` so the same limit covers every address: pending sign-ups, existing accounts and unknown emails.
 
 - The `users` table gains `google_sub varchar(255) UNIQUE NULL`. `password_hash` becomes nullable, with a CHECK that every user has a password or a `google_sub`.
 - Every existing user stays as they are. They are treated as verified because they were created before this rule.
