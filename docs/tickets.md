@@ -751,3 +751,92 @@ Re-planned on 13 Dec after the owner's feedback; TB-50 to TB-55 were re-scoped b
 - [x] Test: the error dialog makes the page behind it inert
 - [x] Test: logging in from /admin comes back to /admin
 - [x] `docs/design.md` says `aisles_after`, matching the code
+
+## TB-67 · KAN-77 · Design: auth v2.3
+
+- Branch: `docs/TB-67-auth-v23-design`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2.3
+
+- [ ] design.md has the v2.3 auth section; emails are no longer out of scope
+- [ ] tickets.md and CLAUDE.md list TB-67 to TB-74
+
+## TB-68 · KAN-78 · 7-day sessions
+
+- Branch: `feat/TB-68-seven-day-sessions`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.3
+
+- [ ] Test: a login token expires 7 days after it was issued
+- [ ] Test (frontend): a token with days left keeps you logged in
+
+## TB-69 · KAN-79 · Email sender and daily cap
+
+- Branch: `feat/TB-69-email-sender`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.3
+
+- [ ] Test: console sender records the mail
+- [ ] Test: SMTP sender logs in with STARTTLS, sends, and uses a 10 s timeout (fake smtplib)
+- [ ] Test: the daily cap stops sending once reached, atomically
+- [ ] Test: a failed send raises EmailSendFailed
+
+## TB-70 · KAN-80 · Sign-up with an emailed code
+
+- Branch: `feat/TB-70-otp-signup`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.3
+
+- [ ] Test: register creates no user, stores a pending sign-up and sends a code; 202
+- [ ] Test: register for an existing account sends an 'already have an account' mail; still 202
+- [ ] Test: verify with the right code creates the user and returns a token
+- [ ] Test: wrong, expired and dead codes; unknown email gets INVALID_CODE
+- [ ] Test: 5 guesses per code, counted atomically under parallel requests
+- [ ] Test: resend throttle 60 s and 5 a day, also for unknown emails
+- [ ] Test: a send failure returns 503 EMAIL_SEND_FAILED
+- [ ] Test: pending sign-ups can't log in
+- [ ] Test fixtures create users directly, not through register
+
+## TB-71 · KAN-81 · Verify-email page
+
+- Branch: `feat/TB-71-verify-email-page`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.3
+
+- [ ] Test: register goes to /verify-email with the email
+- [ ] Test: the right code logs you in and goes home
+- [ ] Test: a wrong code shows inline
+- [ ] Test: resend counts down 60 s and respects retry_after
+
+## TB-72 · KAN-82 · Google sign-in (backend)
+
+- Branch: `feat/TB-72-google-signin`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.3
+
+- [ ] Test: a new Google user is created with no password and gets a token
+- [ ] Test: returning Google user found by google_sub
+- [ ] Test: links an existing gmail.com or hd user; never an admin; otherwise 409
+- [ ] Test: email_verified false or a bad token returns 401
+- [ ] Test: no GOOGLE_CLIENT_ID returns 503
+- [ ] Test: a Google-only user's password login is the generic 401
+- [ ] Test: a pending sign-up for that email is removed
+
+## TB-73 · KAN-83 · Continue with Google button
+
+- Branch: `feat/TB-73-google-button`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.3
+
+- [ ] Test: no button without VITE_GOOGLE_CLIENT_ID
+- [ ] Test: the Google credential is exchanged for a token and you land home
+- [ ] Test: a 409 explains that the account can't be linked
+
+## TB-74 · KAN-84 · README: auth setup and test numbers
+
+- Branch: `docs/TB-74-auth-readme`
+- PR base: `v2`
+- Category: Docs · Priority: Must · v2.3
+
+- [ ] README explains Gmail app password and Google OAuth client setup
+- [ ] Test numbers match a real run
