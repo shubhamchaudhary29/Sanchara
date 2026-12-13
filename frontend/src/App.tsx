@@ -6,6 +6,8 @@ import { AdminRoute, ProtectedRoute } from './components/ProtectedRoute'
 import AdminPage from './pages/AdminPage'
 import EventsPage from './pages/EventsPage'
 import HomePage from './pages/HomePage'
+import MoviePage from './pages/movies/MoviePage'
+import NowShowingPage from './pages/movies/NowShowingPage'
 import LoginPage from './pages/LoginPage'
 import MyBookingsPage from './pages/MyBookingsPage'
 import RegisterPage from './pages/RegisterPage'
@@ -21,7 +23,14 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           {CATEGORIES.map((c) => (
             <Route key={c.key} path={c.path} element={<CategorySection category={c.key} />}>
-              <Route index element={<EventsPage category={c.key} />} />
+              {c.key === 'movie' ? (
+                <>
+                  <Route index element={<NowShowingPage />} />
+                  <Route path=":title" element={<MoviePage />} />
+                </>
+              ) : (
+                <Route index element={<EventsPage category={c.key} />} />
+              )}
             </Route>
           ))}
           <Route path="/bookings" element={<MyBookingsPage />} />

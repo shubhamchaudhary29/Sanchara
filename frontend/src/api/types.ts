@@ -53,3 +53,12 @@ export type MyBooking = Booking & {
   refund: Refund | null
   event: Pick<Event, 'id' | 'code' | 'name' | 'venue' | 'category' | 'starts_at'>
 }
+
+/** One title in "now showing", grouped by the server. */
+export type Movie = {
+  title: string
+  next_show: string
+  from_price: string
+  shows: number
+  cinemas: number
+}
