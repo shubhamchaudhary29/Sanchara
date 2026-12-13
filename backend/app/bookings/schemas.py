@@ -2,12 +2,26 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, computed_field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, computed_field, model_validator
 
 
 class BookRequest(BaseModel):
-    # StrictInt: "2", 2.5 and null are rejected instead of being coerced.
-    tickets: StrictInt = Field(ge=1, le=10)
+    """Either the seats picked on the map, or just how many (the server picks them)."""
+
+    tickets: StrictInt | None = Field(default=None, ge=1, le=10)
+    seats: list[str] | None = Field(default=None, min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def _one_way(self) -> "BookRequest":
+        if (self.tickets is None) == (self.seats is None):
+            raise ValueError("Send either the seats you picked or how many tickets you want.")
+        if self.seats is not None and len(set(self.seats)) != len(self.seats):
+            raise ValueError("Each seat can be picked once.")
+        return self
+
+    @property
+    def count(self) -> int:
+        return len(self.seats) if self.seats is not None else self.tickets
 
 
 class PaymentOut(BaseModel):

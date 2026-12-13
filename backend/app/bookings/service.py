@@ -5,10 +5,15 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from app.bookings.models import Booking
-from app.bookings.repository import BookingStore, DuplicateIdempotencyKey, DuplicatePendingHold
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError
+from app.bookings.repository import (
+    BookingStore,
+    DuplicateIdempotencyKey,
+    DuplicatePendingHold,
+    SeatTaken,
+)
+from app.core.errors import ConflictError, DomainValidationError, ForbiddenError, NotFoundError
 from app.events.repository import EventStore
-from app.events.seating import lowest_free
+from app.events.seating import SCHEMES, labels, lowest_free
 from app.payments.money import to_paise
 
 MAX_PAGE_SIZE = 100
@@ -37,6 +42,7 @@ class BookingService:
         tickets: int,
         idempotency_key: str | None = None,
         hold_until: datetime | None = None,
+        seats: list[str] | None = None,
     ) -> tuple[Booking, bool]:
         """Book tickets. Returns (booking, created); created is False for an idempotent repeat.
 
@@ -71,7 +77,13 @@ class BookingService:
                         idempotency_key=idempotency_key,
                     )
                 )
-                self._assign_seats(booking)
+                self._assign_seats(booking, seats)
+        except SeatTaken as exc:
+            raise ConflictError(
+                "Sorry, someone just took " + ", ".join(exc.taken) + ". Pick other seats.",
+                code="SEAT_TAKEN",
+                details={"taken": exc.taken},
+            ) from exc
         except DuplicatePendingHold:
             # A parallel request from the same user won the hold; our seats were rolled back.
             self._refuse_second_hold(user_id, event_id)
@@ -82,9 +94,13 @@ class BookingService:
             return self.bookings.get_by_key(user_id, idempotency_key), False
         return booking, True
 
-    def _assign_seats(self, booking: Booking) -> None:
-        """The lowest free seats in the listing's layout (the event row is locked here)."""
+    def _assign_seats(self, booking: Booking, chosen: list[str] | None) -> None:
+        """The seats picked, or the lowest free ones (the event row is locked here)."""
         event = self.events.get_active(booking.event_id)
+        if chosen is not None:
+            self._require_pickable(event, chosen)
+            self.bookings.hold_seats(booking, chosen)
+            return
         seats = lowest_free(
             event.category,
             event.seat_capacity,
@@ -94,6 +110,22 @@ class BookingService:
         if seats is None:  # counts and seat rows disagree: refuse rather than oversell
             raise ConflictError("Not enough seats left.", code="NOT_ENOUGH_SEATS")
         self.bookings.hold_seats(booking, seats)
+
+    @staticmethod
+    def _require_pickable(event, chosen: list[str]) -> None:
+        if not SCHEMES[event.category].customer_picks:
+            raise DomainValidationError(
+                f"Seats on a {event.category} are assigned for you; just say how many.",
+                code="INVALID_SEAT",
+            )
+        layout = set(labels(event.category, event.seat_capacity))
+        unknown = [s for s in chosen if s not in layout]
+        if unknown:
+            raise DomainValidationError(
+                "These seats don't exist here: " + ", ".join(unknown) + ".",
+                code="INVALID_SEAT",
+                details=[{"field": "seats", "message": ", ".join(unknown)}],
+            )
 
     def _refuse_second_hold(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         held = self.bookings.pending_for(user_id, event_id)

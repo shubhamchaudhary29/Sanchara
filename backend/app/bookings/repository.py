@@ -17,6 +17,14 @@ class DuplicateIdempotencyKey(Exception):
     """Another request already created a booking with this user's key."""
 
 
+class SeatTaken(Exception):
+    """Someone already holds one of the seats asked for."""
+
+    def __init__(self, taken: list[str]) -> None:
+        super().__init__(", ".join(taken))
+        self.taken = taken
+
+
 class DuplicatePendingHold(Exception):
     """This user already holds an unpaid booking for this event."""
 
@@ -219,9 +227,15 @@ class BookingRepository:
             ),
             {"e": booking.event_id},
         )
+        taken = sorted(set(labels) & self.taken_seats(booking.event_id), key=labels.index)
+        if taken:
+            raise SeatTaken(taken)
         self.session.add_all(
             BookingSeat(event_id=booking.event_id, seat_label=s, booking_id=booking.id)
             for s in labels
         )
         booking.seat_labels = labels
-        self.session.flush()
+        try:
+            self.session.flush()
+        except IntegrityError as exc:  # the primary key is the last word on who holds a seat
+            raise SeatTaken(list(labels)) from exc
