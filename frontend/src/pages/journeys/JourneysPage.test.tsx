@@ -56,6 +56,7 @@ describe('journey search', () => {
     const row = await screen.findByRole('article', { name: /12951 mumbai rajdhani/i })
     expect(within(row).getByText('5:00 pm')).toBeInTheDocument()
     expect(within(row).getByText('9:00 am')).toBeInTheDocument()
+    expect(within(row).getByText('+1 day')).toBeInTheDocument() // arrives the next morning
     expect(within(row).getByText(/16h/)).toBeInTheDocument()
     expect(within(row).getByText('New Delhi')).toBeInTheDocument()
     expect(within(row).getByText('Mumbai Central')).toBeInTheDocument()

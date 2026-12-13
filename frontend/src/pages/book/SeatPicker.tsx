@@ -30,7 +30,7 @@ export default function SeatPicker({ map, selected, onToggle }: Props) {
                         s.taken
                           ? 'cursor-not-allowed bg-current/10 opacity-40 line-through'
                           : on
-                            ? 'bg-[var(--accent)] text-ink'
+                            ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                             : 'ring-1 ring-[var(--accent)] hover:bg-[var(--accent)]/20'
                       }`}
                     >

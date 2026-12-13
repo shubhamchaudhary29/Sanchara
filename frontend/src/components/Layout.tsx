@@ -20,7 +20,7 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-paper/80 backdrop-blur">
+      <header className="border-b border-line bg-paper">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4">
           <NavLink to="/" className="flex items-baseline gap-2">
             <span className="font-display text-2xl font-bold">Sanchara</span>
