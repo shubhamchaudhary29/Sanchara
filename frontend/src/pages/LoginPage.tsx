@@ -24,7 +24,13 @@ export default function LoginPage() {
       await login(email, password)
       navigate(state.from ?? '/', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')
+      const wait = err instanceof ApiError ? (err.details as { retry_after?: number } | null)?.retry_after : undefined
+      if (err instanceof ApiError && err.status === 429 && wait) {
+        const minutes = Math.ceil(wait / 60)
+        setError(`Too many tries. Please wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} and try again.`)
+      } else {
+        setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')
+      }
       setSubmitting(false)
     }
   }

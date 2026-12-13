@@ -57,3 +57,22 @@ describe('LoginPage', () => {
     await waitFor(() => expect(screen.getByText('Events home')).toBeInTheDocument())
   })
 })
+
+describe('LoginPage rate limit', () => {
+  it('says how long to wait after too many attempts', async () => {
+    mockFetch({
+      status: 429,
+      body: {
+        error: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many attempts.', details: { retry_after: 840 }, request_id: 'r' },
+      },
+    })
+    renderAt('/login', <Route path="/login" element={<LoginPage />} />)
+
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText(/email/i), 'asha@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'secret123')
+    await user.click(screen.getByRole('button', { name: /^log in$/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/too many tries.*14 minutes/i)
+  })
+})
