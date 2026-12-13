@@ -41,3 +41,12 @@ export const categoryLabel: Record<string, string> = {
   bus: 'Bus',
   flight: 'Flight',
 }
+
+/** "16h", "2h 15m", "45m": how long a journey takes. */
+export function formatDuration(startIso: string, endIso: string): string {
+  const minutes = Math.max(0, Math.round((Date.parse(endIso) - Date.parse(startIso)) / 60000))
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (!h) return `${m}m`
+  return m ? `${h}h ${m}m` : `${h}h`
+}

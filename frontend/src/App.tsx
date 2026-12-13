@@ -4,7 +4,8 @@ import CategorySection from './components/CategorySection'
 import Layout from './components/Layout'
 import { AdminRoute, ProtectedRoute } from './components/ProtectedRoute'
 import AdminPage from './pages/AdminPage'
-import EventsPage from './pages/EventsPage'
+import JourneyBookPage from './pages/journeys/JourneyBookPage'
+import JourneysPage from './pages/journeys/JourneysPage'
 import HomePage from './pages/HomePage'
 import MovieBookPage from './pages/movies/MovieBookPage'
 import MoviePage from './pages/movies/MoviePage'
@@ -31,7 +32,10 @@ export default function App() {
                   <Route path=":title/book/:id" element={<MovieBookPage />} />
                 </>
               ) : (
-                <Route index element={<EventsPage category={c.key} />} />
+                <>
+                  <Route index element={<JourneysPage category={c.key} />} />
+                  <Route path="book/:id" element={<JourneyBookPage category={c.key} />} />
+                </>
               )}
             </Route>
           ))}
