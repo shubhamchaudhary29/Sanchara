@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     email_from: str | None = None
     email_daily_cap: int = 400
+    # Google sign-in: the OAuth client id from Google Cloud. Unset turns Google sign-in off.
+    google_client_id: str | None = None
 
     @property
     def cors_origin_list(self) -> list[str]:
