@@ -130,7 +130,7 @@ def test_only_the_booker_can_verify(
 
     response = verify(pay_client, user_headers, booking, payment_id, signature)
 
-    assert response.status_code == 403
+    assert response.status_code == 404  # same as a booking that doesn't exist
 
 
 def test_a_second_payment_on_a_paid_booking_is_refunded_without_touching_the_first(
