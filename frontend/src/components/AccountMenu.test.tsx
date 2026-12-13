@@ -9,7 +9,7 @@ describe('account menu', () => {
   beforeEach(() => logInAs('user'))
 
   it('logs out everywhere: tells the server, forgets the token, goes to login', async () => {
-    const fetch = vi.fn(async (input: RequestInfo | URL) =>
+    const fetch = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) =>
       String(input).endsWith('/api/auth/logout-all')
         ? new Response(null, { status: 204 })
         : new Response(JSON.stringify(page([])), { status: 200, headers: { 'Content-Type': 'application/json' } }),
