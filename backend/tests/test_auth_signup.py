@@ -413,3 +413,23 @@ def test_sign_up_codes_are_sent_as_codes(db_session: Session) -> None:
         client.post("/api/auth/register", json=ASHA)
 
     assert kinds == ["code"]
+
+
+# --- long passwords (TB-87) ---
+
+
+def test_a_password_over_72_bytes_is_a_422_not_a_500(api: TestClient) -> None:
+    """bcrypt only takes 72 bytes; 60 'é' is 120 bytes but only 60 characters."""
+    response = api.post("/api/auth/register", json={**ASHA, "password": "é" * 60})
+
+    assert response.status_code == 422
+    detail = response.json()["error"]["details"][0]
+    assert detail["field"] == "password"
+    assert "72" in detail["message"]
+
+
+def test_a_very_long_password_at_login_is_the_usual_401(api: TestClient) -> None:
+    response = api.post("/api/auth/login", json={"email": ASHA["email"], "password": "é" * 60})
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
