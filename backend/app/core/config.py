@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     trains_csv: str | None = None
     trains_limit: int = 200
     duffel_token: str | None = None
+    # Email: "console" logs mail (dev); "smtp" sends through Gmail with an app password.
+    email_provider: Literal["console", "smtp"] = "console"
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    email_from: str | None = None
+    email_daily_cap: int = 400
 
     @property
     def cors_origin_list(self) -> list[str]:
