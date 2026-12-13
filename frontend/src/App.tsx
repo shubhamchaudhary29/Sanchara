@@ -7,6 +7,7 @@ import AdminPage from './pages/AdminPage'
 import JourneyBookPage from './pages/journeys/JourneyBookPage'
 import JourneysPage from './pages/journeys/JourneysPage'
 import HomePage from './pages/HomePage'
+import SellPage from './pages/vendor/SellPage'
 import MovieBookPage from './pages/movies/MovieBookPage'
 import MoviePage from './pages/movies/MoviePage'
 import NowShowingPage from './pages/movies/NowShowingPage'
@@ -40,6 +41,7 @@ export default function App() {
             </Route>
           ))}
           <Route path="/bookings" element={<MyBookingsPage />} />
+          <Route path="/sell" element={<SellPage />} />
         </Route>
         <Route element={<AdminRoute />}>
           <Route path="/admin" element={<AdminPage />} />

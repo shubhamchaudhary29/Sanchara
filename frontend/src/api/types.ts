@@ -76,3 +76,16 @@ export type SeatMap = {
   picks: 'customer' | 'server'
   seats: Seat[]
 }
+
+export type VendorStatus = 'pending' | 'verified' | 'rejected' | 'suspended'
+
+export type Vendor = {
+  id: string
+  business_name: string
+  contact_phone: string
+  categories: Category[]
+  status: VendorStatus
+  status_reason: string | null
+  reviewed_at: string | null
+  created_at: string
+}
