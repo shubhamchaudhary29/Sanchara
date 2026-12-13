@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route } from 'react-router-dom'
+import { Route, useSearchParams } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { mockFetch, renderAt } from '../test/utils'
 import RegisterPage from './RegisterPage'
@@ -18,6 +18,11 @@ async function submit(password = 'secret123') {
   await user.type(screen.getByLabelText(/email/i), 'asha@example.com')
   await user.type(screen.getByLabelText(/password/i), password)
   await user.click(screen.getByRole('button', { name: /create account/i }))
+}
+
+function VerifyProbe() {
+  const [params] = useSearchParams()
+  return <p>Verify page for {params.get('email')}</p>
 }
 
 describe('RegisterPage', () => {
@@ -40,24 +45,27 @@ describe('RegisterPage', () => {
     expect(screen.getByLabelText(/password/i)).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('shows a clear message when the email is already registered', async () => {
+  it('sends you to enter the emailed code after signing up', async () => {
+    mockFetch({ status: 202, body: { status: 'check_inbox' } })
+    renderAt('/register', <>
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/verify-email" element={<VerifyProbe />} />
+    </>)
+
+    await submit()
+
+    expect(await screen.findByText('Verify page for asha@example.com')).toBeInTheDocument()
+  })
+
+  it('shows a too-soon message inline', async () => {
     mockFetch({
-      status: 409,
-      body: { error: { code: 'EMAIL_TAKEN', message: 'An account with this email already exists.' } },
+      status: 429,
+      body: { error: { code: 'TOO_SOON', message: 'Please wait a moment.', details: { retry_after: 42 } } },
     })
     renderAt('/register', routes)
 
     await submit()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/already exists/i)
-  })
-
-  it('sends the user to the login page after signing up', async () => {
-    mockFetch({ status: 201, body: { id: 'u1', email: 'asha@example.com', role: 'user' } })
-    renderAt('/register', routes)
-
-    await submit()
-
-    expect(await screen.findByText('Login page')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/wait a moment/i)
   })
 })
