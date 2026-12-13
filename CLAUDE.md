@@ -45,7 +45,7 @@ Every ticket has a plan key (TB-n) and a Jira key (KAN-m), where m = n + 10.
 | TB-24 | KAN-34 | README and submission |
 | TB-25 … TB-42 | KAN-35 … KAN-52 | v2: categories, imports, payments (see `docs/tickets.md`) |
 | TB-43 … TB-49 | KAN-53 … KAN-59 | v2.1: vendors (see `docs/tickets.md`) |
-| TB-50 … TB-65 | KAN-60 … KAN-75 | v2.2: category-first redesign, seats, error pop-ups, vendor pages |
+| TB-50 … TB-66 | KAN-60 … KAN-76 | v2.2: category-first redesign, seats, error pop-ups, vendor pages, review fixes |
 
 ## How to work a ticket
 

@@ -737,3 +737,17 @@ Re-planned on 13 Dec after the owner's feedback; TB-50 to TB-55 were re-scoped b
 
 - [ ] README covers the per-category flows, seats, error pop-ups and vendors with screenshots
 - [ ] Test report numbers match a real run
+
+## TB-66 · KAN-76 · Fixes from the independent frontend review
+
+- Branch: `fix/TB-66-review-fixes`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.2
+
+- [x] Test: how-many buttons wait for the seat layout; trains and flights never show a map
+- [x] Test: a sold-out or closed show says so instead of opening the flow
+- [x] Test: cinema cards have an accessible name
+- [x] Test: each booking step moves focus to its heading; the chosen count is `aria-pressed`
+- [x] Test: the error dialog makes the page behind it inert
+- [x] Test: logging in from /admin comes back to /admin
+- [x] `docs/design.md` says `aisles_after`, matching the code
