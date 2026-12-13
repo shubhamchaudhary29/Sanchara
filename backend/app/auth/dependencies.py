@@ -1,6 +1,7 @@
 """FastAPI guards. Use `user: CurrentUser` for any logged-in user, `user: AdminUser` for admins."""
 
 import uuid
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
@@ -67,6 +68,12 @@ def get_google_verifier() -> GoogleVerifier:
         raise ServiceUnavailableError(
             "Google sign-in isn't set up on this server.", code="GOOGLE_SIGNIN_DISABLED"
         )
+    return _verifier_for(client_id)
+
+
+@lru_cache(maxsize=4)
+def _verifier_for(client_id: str) -> GoogleVerifier:
+    """One verifier (and so one HTTP session) per client id, shared by every request."""
     return GoogleAuthVerifier(client_id)
 
 
