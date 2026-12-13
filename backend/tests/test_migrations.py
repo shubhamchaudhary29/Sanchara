@@ -55,3 +55,42 @@ def test_categories_migration_refuses_to_relabel_v1_events(scratch_db) -> None:
 
     with pytest.raises(Exception, match="reseed"):
         command.upgrade(cfg, "head")
+
+
+def test_seats_migration_backfills_capacity_and_labels_for_live_bookings(scratch_db) -> None:
+    cfg, url = scratch_db
+    command.upgrade(cfg, "0008")
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        user = conn.scalar(
+            text(
+                "INSERT INTO users (id, name, email, password_hash) "
+                "VALUES (gen_random_uuid(), 'A', 'a@x.com', 'x') RETURNING id"
+            )
+        )
+        event = conn.scalar(
+            text(
+                "INSERT INTO events (id, code, name, venue, category, starts_at, ticket_price, "
+                "seats_available) VALUES (gen_random_uuid(), 'M1', 'Show', 'Hall', 'movie', "
+                "now() + interval '7 days', 100, 8) RETURNING id"
+            )
+        )
+        for tickets, status in ((2, "confirmed"), (1, "pending_payment"), (5, "cancelled")):
+            conn.execute(
+                text(
+                    "INSERT INTO bookings (id, user_id, event_id, tickets, unit_price, "
+                    "total_price, status) VALUES (gen_random_uuid(), :u, :e, :t, 100, 100 * :t, :s)"
+                ),
+                {"u": user, "e": event, "t": tickets, "s": status},
+            )
+
+    command.upgrade(cfg, "head")
+
+    with engine.begin() as conn:
+        capacity = conn.scalar(text("SELECT seat_capacity FROM events"))
+        seats = sorted(conn.scalars(text("SELECT seat_label FROM booking_seats")))
+        cancelled = conn.scalar(text("SELECT seat_labels FROM bookings WHERE status = 'cancelled'"))
+    engine.dispose()
+    assert capacity == 11
+    assert seats == ["A1", "A2", "A3"]
+    assert cancelled is None
