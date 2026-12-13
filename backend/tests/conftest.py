@@ -76,11 +76,19 @@ def committed_db(engine: Engine) -> Iterator[sessionmaker[Session]]:
             conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
 
 
+def _no_ticket_emails(app) -> None:
+    """Ticket emails have their own tests; elsewhere the background task does nothing."""
+    from app.bookings.confirmation import get_confirmation_sender
+
+    app.dependency_overrides[get_confirmation_sender] = lambda: lambda booking_id: None
+
+
 @pytest.fixture
 def client(db_session: Session) -> Iterator[TestClient]:
     """An API client whose requests share the test's rolled-back session."""
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db_session
+    _no_ticket_emails(app)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -205,6 +213,7 @@ def pay_client(db_session: Session, gateway) -> Iterator[TestClient]:
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_gateway] = lambda: gateway
+    _no_ticket_emails(app)
     with TestClient(app) as test_client:
         yield test_client
 
