@@ -41,6 +41,8 @@ class CheckInboxOut(BaseModel):
 class VerifyEmailRequest(BaseModel):
     email: EmailStr
     code: str = Field(pattern=r"^\d{6}$")
+    # The password chosen at sign-up: proves the person verifying is the one who set it.
+    password: str = Field(min_length=1, max_length=128)
 
 
 class ResendCodeRequest(BaseModel):

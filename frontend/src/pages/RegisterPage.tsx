@@ -23,7 +23,10 @@ export default function RegisterPage() {
     try {
       // Quiet: this page shows its own errors (including a 503 when the email couldn't be sent).
       await api.request('/api/auth/register', { method: 'POST', body: form, quiet: true })
-      navigate(`/verify-email?${new URLSearchParams({ email: form.email.trim() })}`)
+      // The password rides along in memory (router state), never in the URL: verifying needs it.
+      navigate(`/verify-email?${new URLSearchParams({ email: form.email.trim() })}`, {
+        state: { password: form.password },
+      })
     } catch (err) {
       if (err instanceof ApiError && err.status === 422) setFieldErrors(err.fieldErrors())
       else setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')

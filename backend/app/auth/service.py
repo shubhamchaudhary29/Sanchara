@@ -112,14 +112,18 @@ class SignupService:
         if has_pending:
             self.mailer.send(_code_mail(email, code))
 
-    def verify(self, *, email: str, code: str) -> str:
+    def verify(self, *, email: str, code: str, password: str) -> str:
         email = email.strip().lower()
         attempt = self.pending.spend_attempt(email, self.now())
         if attempt is None:
             if self.pending.exists(email):
                 raise CodeExpiredError("This code has expired. Ask for a new one.")
             raise InvalidCodeError("That code isn't right. Check the email and try again.")
-        if not hmac.compare_digest(hash_code(self.secret, email, code), attempt.code_hash):
+        code_ok = hmac.compare_digest(hash_code(self.secret, email, code), attempt.code_hash)
+        # The code proves the inbox; the password proves this is who set it. Both are needed,
+        # or someone who re-registered your address could make you create their account.
+        password_ok = verify_password(password, attempt.password_hash)
+        if not (code_ok and password_ok):
             self.commit()  # keep the used-up guess even though we raise
             raise InvalidCodeError("That code isn't right. Check the email and try again.")
         user = self.users.create(
