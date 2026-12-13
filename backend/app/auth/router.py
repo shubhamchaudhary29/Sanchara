@@ -27,11 +27,21 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 WINDOW = timedelta(minutes=15)
 LOGIN_FAILURES_PER_EMAIL = 10
 ATTEMPTS_PER_IP = 30
+SIGNUP_EMAILS_PER_IP = 10  # register + resend, per hour
 
 
 def client_ip(request: Request) -> str:
     """The socket peer. Behind a reverse proxy this would come from a header it sets."""
     return request.client.host if request.client else "unknown"
+
+
+def _limit_signup_emails(db: Session, request: Request) -> None:
+    enforce(
+        db,
+        f"signup:ip:{client_ip(request)}",
+        limit=SIGNUP_EMAILS_PER_IP,
+        window=timedelta(hours=1),
+    )
 
 
 def signup(db: Session, mailer: Mailer) -> SignupService:
@@ -46,7 +56,10 @@ def signup(db: Session, mailer: Mailer) -> SignupService:
 
 
 @router.post("/register", status_code=status.HTTP_202_ACCEPTED, response_model=CheckInboxOut)
-def register(body: RegisterRequest, db: DbSession, mailer: MailerDep) -> CheckInboxOut:
+def register(
+    body: RegisterRequest, request: Request, db: DbSession, mailer: MailerDep
+) -> CheckInboxOut:
+    _limit_signup_emails(db, request)
     signup(db, mailer).register(name=body.name, email=body.email, password=body.password)
     return CheckInboxOut()
 
@@ -64,7 +77,10 @@ def verify_email(
 
 
 @router.post("/resend-code", status_code=status.HTTP_202_ACCEPTED, response_model=CheckInboxOut)
-def resend_code(body: ResendCodeRequest, db: DbSession, mailer: MailerDep) -> CheckInboxOut:
+def resend_code(
+    body: ResendCodeRequest, request: Request, db: DbSession, mailer: MailerDep
+) -> CheckInboxOut:
+    _limit_signup_emails(db, request)
     signup(db, mailer).resend(email=body.email)
     return CheckInboxOut()
 

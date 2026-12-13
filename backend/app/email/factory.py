@@ -22,5 +22,9 @@ def build_mailer(session: Session) -> Mailer:
     else:
         sender = ConsoleSender()
     return Mailer(
-        sender, EmailQuotaRepository(session), cap=settings.email_daily_cap, commit=session.commit
+        sender,
+        EmailQuotaRepository(session),
+        cap=settings.email_daily_cap,
+        code_share=settings.email_code_share,
+        commit=session.commit,
     )
