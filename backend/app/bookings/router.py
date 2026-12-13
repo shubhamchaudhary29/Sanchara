@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Response
 
 from app.auth.dependencies import CurrentUser
 from app.bookings.confirmation import get_confirmation_sender
-from app.bookings.repository import BookingRepository
+from app.bookings.repository import BookingRepository, When
 from app.bookings.schemas import (
     BookingOut,
     BookRequest,
@@ -79,8 +79,11 @@ def my_bookings(
     gateway: Annotated[PaymentGateway | None, Depends(get_gateway)],
     limit: Annotated[int, Query(ge=1)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    when: Annotated[When | None, Query()] = None,
 ) -> MyBookingPage:
-    bookings, total, applied_limit = _service(db).list_mine(user.id, limit=limit, offset=offset)
+    bookings, total, applied_limit = _service(db).list_mine(
+        user.id, limit=limit, offset=offset, when=when
+    )
     refunds = PaymentRepository(db).refunds_by_booking([b.id for b in bookings])
     items = []
     for booking in bookings:
