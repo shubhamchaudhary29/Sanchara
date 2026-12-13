@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime
 
-from app.bookings.models import Booking
+from app.bookings.models import Booking, BookingStatus
 from app.bookings.repository import BookingStore, DuplicateIdempotencyKey
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.paging import cap_page_size, utc_now
@@ -48,7 +48,7 @@ class BookingService:
                         tickets=tickets,
                         unit_price=price,
                         total_price=price * tickets,
-                        status="confirmed",
+                        status=BookingStatus.CONFIRMED,
                         idempotency_key=idempotency_key,
                     )
                 )
@@ -83,7 +83,7 @@ class BookingService:
             return NotFoundError("Booking not found.")
         if booking.user_id != user_id:
             return ForbiddenError("You can only cancel your own bookings.")
-        if booking.status == "cancelled":
+        if booking.status == BookingStatus.CANCELLED:
             return ConflictError("This booking is already cancelled.", code="ALREADY_CANCELLED")
         return ConflictError(
             "This event has already started, so the booking can't be cancelled.",

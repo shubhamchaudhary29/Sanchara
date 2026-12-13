@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.bookings.models import Booking
+from app.bookings.models import Booking, BookingStatus
 from app.events.models import Event
 
 
@@ -90,11 +90,11 @@ class BookingRepository:
             .where(
                 Booking.id == booking_id,
                 Booking.user_id == user_id,
-                Booking.status == "confirmed",
+                Booking.status == BookingStatus.CONFIRMED,
                 Booking.event_id == Event.id,
                 Event.starts_at > now,
             )
-            .values(status="cancelled", cancelled_at=now)
+            .values(status=BookingStatus.CANCELLED, cancelled_at=now)
             .returning(Booking.tickets, Booking.event_id)
             .execution_options(synchronize_session=False)
         ).first()
