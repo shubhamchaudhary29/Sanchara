@@ -1,0 +1,136 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { openCheckout } from '../../lib/razorpay'
+import { makeEvent, page } from '../../test/fixtures'
+import { renderApp } from '../../test/renderApp'
+import { logInAs } from '../../test/utils'
+
+vi.mock('../../lib/razorpay', () => ({ openCheckout: vi.fn() }))
+
+const show = makeEvent({ id: 'show-1', name: 'Interstellar', venue: 'PVR Saket', ticket_price: '300.00', seats_available: 5 })
+
+/** One row of six seats, aisle after the third. */
+function seatMap(taken: string[] = []) {
+  return {
+    scheme: 'movie',
+    rows: 1,
+    columns: 6,
+    aisles_after: [3],
+    picks: 'customer',
+    seats: ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'].map((label, col) => ({ label, row: 0, col, taken: taken.includes(label) })),
+  }
+}
+
+type Reply = { status: number; body: unknown }
+type Handler = (url: string, init?: RequestInit) => Reply | undefined
+
+/** The show list and seat map, plus whatever `extra` answers first. */
+function serve(seatMaps: unknown[], extra: Handler = () => undefined) {
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const reply =
+      extra(url, init) ??
+      (url.includes('/api/events/search')
+        ? { status: 200, body: page([show]) }
+        : url.endsWith('/seats')
+          ? { status: 200, body: seatMaps.length > 1 ? seatMaps.shift() : seatMaps[0] }
+          : { status: 404, body: {} })
+    return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'Content-Type': 'application/json' } })
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+const seat = (label: string) => screen.getByRole('button', { name: new RegExp(`^seat ${label}\\b`, 'i') })
+
+async function chooseHowMany(n: number) {
+  const user = userEvent.setup()
+  renderApp('/movies/Interstellar/book/show-1')
+  const howMany = await screen.findByRole('group', { name: /how many seats/i })
+  await user.click(within(howMany).getByRole('button', { name: String(n) }))
+  await screen.findByText(/screen this way/i)
+  return user
+}
+
+beforeEach(() => {
+  logInAs('user')
+  vi.mocked(openCheckout).mockReset()
+})
+
+describe('booking a movie', () => {
+  it('asks how many seats, then lets you pick that many on the map', async () => {
+    serve([seatMap()])
+    const user = await chooseHowMany(2)
+
+    const go = screen.getByRole('button', { name: /continue/i })
+    expect(go).toBeDisabled()
+
+    await user.click(seat('A1'))
+    await user.click(seat('A2'))
+    expect(seat('A1')).toHaveAttribute('aria-pressed', 'true')
+    expect(go).toBeEnabled()
+
+    await user.click(seat('A5')) // a third seat swaps out the first
+    expect(seat('A1')).toHaveAttribute('aria-pressed', 'false')
+    expect(seat('A5')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/A2, A5/)).toBeInTheDocument()
+  })
+
+  it("won't select a taken seat, and a 409 marks the seat taken and refreshes the map", async () => {
+    serve([seatMap(['A2']), seatMap(['A2', 'A4'])], (url, init) =>
+      url.endsWith('/book') && init?.method === 'POST'
+        ? {
+            status: 409,
+            body: { error: { code: 'SEAT_TAKEN', message: 'Seat taken', details: { taken: ['A4'] }, request_id: 'r' } },
+          }
+        : undefined,
+    )
+    const user = await chooseHowMany(2)
+
+    expect(seat('A2')).toBeDisabled()
+    expect(seat('A2')).toHaveAccessibleName(/taken/i)
+
+    await user.click(seat('A3'))
+    await user.click(seat('A4'))
+    await user.click(screen.getByRole('button', { name: /continue/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/A4.*just taken/i)
+    await waitFor(() => expect(seat('A4')).toBeDisabled())
+    expect(seat('A3')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /continue/i })).toBeDisabled()
+  })
+
+  it('holds the seats, shows the review with the total and hold time, then pays', async () => {
+    const held = {
+      id: 'b1', event_id: 'show-1', tickets: 2, status: 'pending_payment', total_price: '600.00', unit_price: '300.00',
+      seat_labels: ['A3', 'A4'], expires_at: '2027-01-28T12:10:00Z',
+      payment: { order_id: 'order_1', key_id: 'rzp_test_fake', amount_paise: 60000, currency: 'INR' },
+    }
+    const fetch = serve([seatMap()], (url, init) => {
+      if (url.endsWith('/book') && init?.method === 'POST') return { status: 201, body: held }
+      if (url.endsWith('/payment/verify')) return { status: 200, body: { ...held, status: 'confirmed', payment: null } }
+      return undefined
+    })
+    vi.mocked(openCheckout).mockResolvedValue({
+      razorpay_payment_id: 'pay_1', razorpay_order_id: 'order_1', razorpay_signature: 'sig',
+    })
+    const user = await chooseHowMany(2)
+
+    await user.click(seat('A3'))
+    await user.click(seat('A4'))
+    await user.click(screen.getByRole('button', { name: /continue/i }))
+
+    const review = await screen.findByRole('region', { name: /review/i })
+    expect(within(review).getByText('A3, A4')).toBeInTheDocument()
+    expect(within(review).getByText('₹600')).toBeInTheDocument()
+    expect(within(review).getByText(/seats held till 5:40 pm/i)).toBeInTheDocument()
+    const bookCall = fetch.mock.calls.find(([u]) => String(u).endsWith('/book'))!
+    expect(JSON.parse(String(bookCall[1]!.body))).toEqual({ seats: ['A3', 'A4'] })
+
+    await user.click(within(review).getByRole('button', { name: /pay ₹600/i }))
+
+    expect(await screen.findByText(/you're going/i)).toBeInTheDocument()
+    expect(openCheckout).toHaveBeenCalledTimes(1)
+  })
+})
