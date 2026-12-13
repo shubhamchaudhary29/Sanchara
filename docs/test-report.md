@@ -1,5 +1,26 @@
 # Test report
 
+## v2.5 (branch `v2`, after TB-94)
+
+Generated from real runs on 13 Dec 2026.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 436 | all passing | 96% of app code (2,647 statements, 94 missed) |
+| Frontend (Vitest + React Testing Library) | 109 in 21 files | all passing | |
+
+**Live check** against a running API (console email):
+
+| Check | Result |
+| --- | --- |
+| `/api/health` | carries `nosniff`, `DENY` and `no-referrer` |
+| Sign up with a 120-byte password | 422 on `password` |
+| Admin creates a listing named `Bad\nName` | 422 |
+| `logout-all` | 204, then the old token gets 401 |
+| 11 wrong logins for one email from one IP | ten 401s, then 429 |
+| `/docs` with `EXPOSE_DOCS` on | 200 |
+
+
 ## v2.4 (branch `v2`, after TB-81)
 
 Generated from real runs on 13 Dec 2026.
