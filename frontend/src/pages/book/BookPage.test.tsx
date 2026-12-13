@@ -134,3 +134,83 @@ describe('booking a movie', () => {
     expect(openCheckout).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('ported from the old booking dialog', () => {
+  const held = {
+    id: 'b1', event_id: 'show-1', tickets: 1, status: 'pending_payment', total_price: '300.00', unit_price: '300.00',
+    seat_labels: ['A1'], expires_at: '2027-01-28T12:10:00Z',
+    payment: { order_id: 'order_1', key_id: 'rzp_test_fake', amount_paise: 30000, currency: 'INR' },
+  }
+  const paid = { razorpay_payment_id: 'pay_1', razorpay_order_id: 'order_1', razorpay_signature: 'sig' }
+  const isBook = (url: string, init?: RequestInit) => url.endsWith('/book') && init?.method === 'POST'
+
+  async function holdA1() {
+    const user = await chooseHowMany(1)
+    await user.click(seat('A1'))
+    await user.click(screen.getByRole('button', { name: /continue/i }))
+    return user
+  }
+
+  it('never offers more seats than are left', async () => {
+    serve([seatMap()])
+    renderApp('/movies/Interstellar/book/show-1')
+
+    const howMany = await screen.findByRole('group', { name: /how many seats/i })
+    expect(within(howMany).getAllByRole('button').map((b) => b.textContent)).toEqual(['1', '2', '3', '4', '5'])
+  })
+
+  it('reuses the same Idempotency-Key when retrying after a failure', async () => {
+    let calls = 0
+    const fetch = serve([seatMap()], (url, init) => {
+      if (!isBook(url, init)) return undefined
+      calls += 1
+      return calls === 1
+        ? { status: 503, body: { error: { code: 'UNAVAILABLE', message: 'Try again', details: null, request_id: 'r' } } }
+        : { status: 201, body: held }
+    })
+    const user = await holdA1()
+    await screen.findAllByText(/try again/i)
+    await user.click(screen.getByRole('button', { name: /^continue$/i }))
+
+    await screen.findByRole('region', { name: /review/i })
+    const keys = fetch.mock.calls
+      .filter(([u, init]) => isBook(String(u), init))
+      .map(([, init]) => new Headers(init!.headers).get('Idempotency-Key'))
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBe(keys[1])
+  })
+
+  it('keeps the seats held and lets you pay again if checkout is closed', async () => {
+    serve([seatMap()], (url, init) => {
+      if (isBook(url, init)) return { status: 201, body: held }
+      if (url.endsWith('/payment/verify')) return { status: 200, body: { ...held, status: 'confirmed', payment: null } }
+      return undefined
+    })
+    vi.mocked(openCheckout).mockRejectedValueOnce(new Error('closed')).mockResolvedValueOnce(paid)
+    const user = await holdA1()
+
+    const review = await screen.findByRole('region', { name: /review/i })
+    await user.click(within(review).getByRole('button', { name: /pay ₹300/i }))
+    expect(await screen.findByText(/payment not finished/i)).toBeInTheDocument()
+
+    await user.click(within(review).getByRole('button', { name: /pay ₹300/i }))
+    expect(await screen.findByText(/you're going/i)).toBeInTheDocument()
+  })
+
+  it('picks up an unpaid booking for this show instead of making another', async () => {
+    serve([seatMap()], (url, init) => {
+      if (isBook(url, init)) {
+        return {
+          status: 409,
+          body: { error: { code: 'PAYMENT_PENDING', message: 'Pay first', details: { booking_id: 'b1' }, request_id: 'r' } },
+        }
+      }
+      if (url.includes('/api/bookings/me')) return { status: 200, body: page([{ ...held, can_cancel: true, refund: null, event: show }]) }
+      return undefined
+    })
+    await holdA1()
+
+    const review = await screen.findByRole('region', { name: /review/i })
+    expect(within(review).getByText('A1')).toBeInTheDocument()
+  })
+})
