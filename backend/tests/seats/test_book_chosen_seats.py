@@ -15,7 +15,7 @@ def book(client: TestClient, headers: dict, event_id, seats: list[str], key: str
 def test_booking_two_chosen_seats_confirms_them(
     client: TestClient, user_headers: dict, make_event, db_session: Session
 ) -> None:
-    event = make_event(seats=24)
+    event = make_event(seats=48)  # rows A to D
 
     response = book(client, user_headers, event.id, ["C5", "C6"])
 
@@ -23,13 +23,13 @@ def test_booking_two_chosen_seats_confirms_them(
     assert response.json()["seat_labels"] == ["C5", "C6"]
     assert response.json()["tickets"] == 2
     db_session.refresh(event)
-    assert event.seats_available == 22
+    assert event.seats_available == 46
 
 
 def test_a_taken_seat_returns_409_with_the_taken_seats_and_changes_nothing(
     client: TestClient, user_headers: dict, make_user, make_event, db_session: Session
 ) -> None:
-    event = make_event(seats=24)
+    event = make_event(seats=48)
     _, other = make_user()
     book(client, other, event.id, ["C6"])
 
@@ -40,7 +40,7 @@ def test_a_taken_seat_returns_409_with_the_taken_seats_and_changes_nothing(
     assert error["code"] == "SEAT_TAKEN"
     assert error["details"]["taken"] == ["C6"]
     db_session.refresh(event)
-    assert event.seats_available == 23
+    assert event.seats_available == 47
 
 
 @pytest.mark.parametrize(
