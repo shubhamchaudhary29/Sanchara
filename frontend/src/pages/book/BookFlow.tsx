@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { ApiError } from '../../api'
 import { bookSeats, fetchMyBookings, fetchSeatMap } from '../../api/bookings'
 import type { Booking, Event } from '../../api/types'
+import Ticket from '../../components/Ticket'
 import { Alert, Button } from '../../components/ui'
 import { formatDateTime, formatPrice, formatTime } from '../../lib/format'
 import { CheckoutClosed, payForBooking } from '../../lib/payments'
@@ -103,15 +104,14 @@ export default function BookFlow({ event }: { event: Event }) {
 
   if (step === 'done' && booking) {
     return (
-      <div className="space-y-4 text-center">
-        <p className="font-display text-4xl font-bold">You're going!</p>
-        <p>
-          {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'} for <strong>{event.name}</strong>
-          {booking.seat_labels?.length ? <> · seats {booking.seat_labels.join(', ')}</> : null}
-        </p>
-        <Link to="/bookings" className="inline-block rounded-full bg-[var(--accent)] px-6 py-3 font-semibold text-ink">
-          View my bookings
-        </Link>
+      <div className="mx-auto max-w-2xl space-y-5">
+        <p className="text-center font-display text-4xl font-bold">You're going!</p>
+        <Ticket booking={booking} event={event} />
+        <div className="text-center">
+          <Link to="/bookings" className="inline-block rounded-full bg-[var(--accent)] px-6 py-3 font-semibold text-paper">
+            All my bookings
+          </Link>
+        </div>
       </div>
     )
   }

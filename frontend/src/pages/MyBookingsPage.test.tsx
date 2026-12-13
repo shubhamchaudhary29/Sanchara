@@ -120,3 +120,30 @@ describe('MyBookingsPage with payments', () => {
       .toBeInTheDocument()
   })
 })
+
+describe('bookings as tickets', () => {
+  beforeEach(() => logInAs('user'))
+
+  it('shows each booking as a ticket of its own category, with its seats', async () => {
+    const event = makeMyBooking().event
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(page([
+      makeMyBooking({ id: 'm1', seat_labels: ['C5', 'C6'] }),
+      makeMyBooking({ id: 't1', seat_labels: ['3', '4'],
+        event: { ...event, name: '12951 Mumbai Rajdhani', category: 'train', venue: 'New Delhi (NDLS)' } }),
+      makeMyBooking({ id: 'f1', tickets: 1, seat_labels: ['14A'],
+        event: { ...event, name: '6E 2134 Delhi to Mumbai', category: 'flight', venue: 'Delhi (DEL)' } }),
+    ])))))
+    renderAt('/bookings', routes)
+
+    const movie = await screen.findByRole('article', { name: /movie ticket.*coldplay live/i })
+    expect(within(movie).getByText('C5, C6')).toBeInTheDocument()
+
+    const train = screen.getByRole('article', { name: /train ticket.*rajdhani/i })
+    expect(within(train).getByText('Berths')).toBeInTheDocument()
+    expect(within(train).getByText('3, 4')).toBeInTheDocument()
+
+    const flight = screen.getByRole('article', { name: /boarding pass.*6e 2134/i })
+    expect(within(flight).getByText('14A')).toBeInTheDocument()
+    expect(within(flight).getByText(/booking ref/i)).toBeInTheDocument()
+  })
+})
