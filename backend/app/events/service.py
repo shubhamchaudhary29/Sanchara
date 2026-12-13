@@ -2,22 +2,17 @@
 
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import datetime
 
 from app.core.errors import ConflictError, DomainValidationError, NotFoundError
+from app.core.paging import cap_page_size, utc_now
 from app.events.models import Event
 from app.events.repository import EventStore
 from app.events.schemas import EventCreate, EventFilters, EventUpdate
 
-MAX_PAGE_SIZE = 100
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
-
 
 class EventService:
-    def __init__(self, events: EventStore, now: Callable[[], datetime] = _utc_now) -> None:
+    def __init__(self, events: EventStore, now: Callable[[], datetime] = utc_now) -> None:
         self.events = events
         self.now = now
 
@@ -36,7 +31,7 @@ class EventService:
 
     def list_upcoming(self, *, limit: int, offset: int) -> tuple[list[Event], int, int]:
         """Upcoming, non-deleted events, soonest first. Returns (events, total, applied limit)."""
-        limit = min(limit, MAX_PAGE_SIZE)
+        limit = cap_page_size(limit)
         events, total = self.events.list_upcoming(now=self.now(), limit=limit, offset=offset)
         return events, total, limit
 
@@ -71,7 +66,7 @@ class EventService:
             problems.append({"field": "min_price", "message": "Must not exceed max_price."})
         if problems:
             raise DomainValidationError("The search filters are invalid.", details=problems)
-        limit = min(limit, MAX_PAGE_SIZE)
+        limit = cap_page_size(limit)
         events, total = self.events.search(
             now=self.now(), filters=filters, limit=limit, offset=offset
         )
