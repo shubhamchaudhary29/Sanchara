@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.bookings.repository import BookingRepository
 from app.core.db import get_engine
+from app.core.ratelimit import forget_old_windows
 from app.payments.dependencies import get_gateway
 from app.payments.gateway import GatewayError, PaymentGateway
 from app.payments.refunds import process_pending_refunds
@@ -103,6 +104,8 @@ def main() -> None:
     with sessionmaker(bind=get_engine())() as session:
         now = datetime.now(UTC)
         report = sweep(session, get_gateway(), now)
+        forget_old_windows(session, now=now)
+        session.commit()
         print(report, f"Emailed {email_tickets(session, now)} tickets.")
 
 

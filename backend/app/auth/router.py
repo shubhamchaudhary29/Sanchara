@@ -1,4 +1,6 @@
-from fastapi import APIRouter, status
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import GoogleVerifierDep, MailerDep
@@ -16,9 +18,20 @@ from app.auth.service import AuthService, GoogleSignInService, SignupService
 from app.auth.signup import EmailThrottleRepository, PendingSignupRepository
 from app.core.config import get_settings
 from app.core.db import DbSession
+from app.core.ratelimit import RateLimitRepository, enforce
 from app.email.sender import Mailer
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+WINDOW = timedelta(minutes=15)
+LOGIN_FAILURES_PER_EMAIL = 10
+ATTEMPTS_PER_IP = 30
+
+
+def client_ip(request: Request) -> str:
+    """The socket peer. Behind a reverse proxy this would come from a header it sets."""
+    return request.client.host if request.client else "unknown"
 
 
 def signup(db: Session, mailer: Mailer) -> SignupService:
@@ -39,7 +52,10 @@ def register(body: RegisterRequest, db: DbSession, mailer: MailerDep) -> CheckIn
 
 
 @router.post("/verify-email", response_model=TokenOut)
-def verify_email(body: VerifyEmailRequest, db: DbSession, mailer: MailerDep) -> TokenOut:
+def verify_email(
+    body: VerifyEmailRequest, request: Request, db: DbSession, mailer: MailerDep
+) -> TokenOut:
+    enforce(db, f"verify:ip:{client_ip(request)}", limit=ATTEMPTS_PER_IP, window=WINDOW)
     return TokenOut(
         access_token=signup(db, mailer).verify(
             email=body.email, code=body.code, password=body.password
@@ -54,15 +70,22 @@ def resend_code(body: ResendCodeRequest, db: DbSession, mailer: MailerDep) -> Ch
 
 
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginRequest, db: DbSession) -> TokenOut:
+def login(body: LoginRequest, request: Request, db: DbSession) -> TokenOut:
+    now = datetime.now(UTC)
+    email_key = f"login:email:{body.email.strip().lower()}"
+    enforce(db, f"login:ip:{client_ip(request)}", limit=ATTEMPTS_PER_IP, window=WINDOW, now=now)
+    # Counted up front so parallel guesses can't slip past; a success takes its hit back.
+    enforce(db, email_key, limit=LOGIN_FAILURES_PER_EMAIL, window=WINDOW, now=now)
     token = AuthService(UserRepository(db)).login(email=body.email, password=body.password)
+    RateLimitRepository(db).undo(email_key, window=WINDOW, now=now)
     return TokenOut(access_token=token)
 
 
 @router.post("/google", response_model=TokenOut)
 def google_sign_in(
-    body: GoogleSignInRequest, db: DbSession, verifier: GoogleVerifierDep
+    body: GoogleSignInRequest, request: Request, db: DbSession, verifier: GoogleVerifierDep
 ) -> TokenOut:
+    enforce(db, f"google:ip:{client_ip(request)}", limit=ATTEMPTS_PER_IP, window=WINDOW)
     service = GoogleSignInService(
         users=UserRepository(db),
         pending=PendingSignupRepository(db),

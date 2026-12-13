@@ -41,8 +41,15 @@ def error_response(
                 "request_id": request_id,
             }
         },
-        headers={REQUEST_ID_HEADER: request_id},
+        headers=_headers(request_id, status, details),
     )
+
+
+def _headers(request_id: str, status: int, details: Any) -> dict[str, str]:
+    headers = {REQUEST_ID_HEADER: request_id}
+    if status == 429 and isinstance(details, dict) and "retry_after" in details:
+        headers["Retry-After"] = str(details["retry_after"])
+    return headers
 
 
 def _validation_details(exc: RequestValidationError) -> list[dict[str, str]]:
