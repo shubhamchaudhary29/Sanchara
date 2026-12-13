@@ -59,7 +59,7 @@ export default function BookFlow({ event }: { event: Event }) {
     } catch (err) {
       if (!(err instanceof ApiError) || err.code !== 'PAYMENT_PENDING') throw err
       const id = (err.details as { booking_id?: string } | null)?.booking_id
-      const unpaid = (await fetchMyBookings()).items.find((b) => b.id === id && b.payment)
+      const unpaid = (await fetchMyBookings('upcoming')).items.find((b) => b.id === id && b.payment)
       if (!unpaid) throw err
       return unpaid
     }
