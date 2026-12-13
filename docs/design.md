@@ -13,7 +13,7 @@ v1 (the Incubyte submission, tag `v1-submission` on `main`) covered events and b
 adds four categories with routes, listings imported from outside sources, and Razorpay payments.
 
 Out of scope: seat classes (SL/3A, economy/business), berth types, coaches, per-venue seat layouts,
-passenger details, multi-segment trips, waitlists, emails, refresh tokens, caching layers, load testing,
+passenger details, multi-segment trips, waitlists, marketing emails, refresh tokens, caching layers, load testing,
 deployment, payment webhooks (reconciliation replaces them), partial refunds.
 
 ## Stack
@@ -319,3 +319,87 @@ CSS variables set by `data-category` on the section.
   the seats; My bookings shows the same tickets.
 - Times and prices use tabular numerals; every status is written in words, never colour alone;
   everything respects reduced motion.
+
+## v2.3: real emails, sign-up codes, Google sign-in, 7-day sessions
+
+**Goal.** Only people who control a real inbox get an account. There are two ways to prove it:
+
+- a 6-digit code emailed at sign-up
+- Google sign-in, where Google has already verified the email
+
+**Sessions.** Access tokens last 7 days (`JWT_TTL_MINUTES`, default 10080). There are no refresh tokens and no server-side revocation: logging out clears the token from that browser only. This is a known, accepted risk for this project.
+
+**Pending sign-ups.** No `users` row exists until the email is proven. `POST /api/auth/register` writes or replaces a row in `pending_signups`:
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `email` | `citext`-style lowercase `varchar(255)` | primary key |
+| `name` | | |
+| `password_hash` | | |
+| `code_hash` | | HMAC-SHA256 of the code, keyed with the JWT secret |
+| `code_expires_at` | | now + 10 min |
+| `attempts` | `int` | guesses against the current code |
+| `sends_on` | `date` | |
+| `sends_today` | `int` | |
+| `last_sent_at` | | |
+| `created_at` | | |
+
+- The `users` table gains `google_sub varchar(255) UNIQUE NULL`. `password_hash` becomes nullable, with a CHECK that every user has a password or a `google_sub`.
+- Every existing user stays as they are. They are treated as verified because they were created before this rule.
+
+**Endpoints**
+
+| Method and path | Body | Success | Errors |
+| --- | --- | --- | --- |
+| `POST /api/auth/register` | `{name, email, password}` | 202 `{"status": "check_inbox"}`, always | 422 validation; 429 `TOO_SOON` (`details.retry_after`); 503 `EMAIL_SEND_FAILED` |
+| `POST /api/auth/verify-email` | `{email, code}` | 200 `{access_token, token_type}`: the user is created and logged in | 400 `INVALID_CODE`; 400 `CODE_EXPIRED` |
+| `POST /api/auth/resend-code` | `{email}` | 202 `{"status": "check_inbox"}` | 429 `TOO_SOON`; 503 `EMAIL_SEND_FAILED` |
+| `POST /api/auth/google` | `{credential}` (Google Identity Services ID token) | 200 `{access_token, token_type}` | 401 `INVALID_GOOGLE_TOKEN`; 409 `GOOGLE_LINK_NOT_ALLOWED`; 503 `GOOGLE_SIGNIN_DISABLED` |
+| `POST /api/auth/login` | unchanged | unchanged | unchanged |
+
+**Register**
+
+- If the email already belongs to a user, no code is sent. That person gets an "you already have an account" email instead, and the response is still 202.
+- Registering again for a pending email replaces the name and password, and sends a fresh code.
+
+**Verify**
+
+- An unknown email gets the same 400 `INVALID_CODE` as a wrong code.
+- A code expires after 10 minutes. After 5 wrong guesses it is dead (`CODE_EXPIRED`) and a new code is needed.
+- Each guess is checked and counted in one conditional `UPDATE ... RETURNING`, so parallel guesses can't skip the limit.
+- Codes are compared with `hmac.compare_digest`.
+
+**Login**
+
+- Login is unchanged: an email with no user, including a pending sign-up, gets the generic 401.
+- A Google-only user (no password) also gets the generic 401. bcrypt still runs against a dummy hash so the timing is the same.
+
+**Throttling and sending**
+
+- A new code is sent at most once every 60 seconds and at most 5 times a day per email. Beyond that the response is 429 `TOO_SOON`.
+- The same throttle applies to emails that don't exist, so the responses reveal nothing.
+- Across all emails, at most `EMAIL_DAILY_CAP` mails (default 400) are sent per UTC day, counted in `email_sends(day, sent)` with an atomic upsert. This protects the Gmail quota.
+- Mail is sent only after the database commit, through an `EmailSender` Protocol:
+  - `console`: logs the mail; the default in dev and tests
+  - `smtp`: stdlib `smtplib`, STARTTLS, 10-second timeout; set up with `EMAIL_PROVIDER`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`
+- If the send fails, the API returns 503 `EMAIL_SEND_FAILED` and the user can resend.
+
+**Google sign-in**
+
+- The ID token is verified through a `GoogleVerifier` Protocol. The real verifier uses the `google-auth` library, with `aud = GOOGLE_CLIENT_ID` and `iss` set to `accounts.google.com`.
+- The token must have `email_verified: true`; otherwise 401.
+- The user is found by `google_sub` first.
+- Failing that, an existing user with the same lowercased email is linked only if:
+  - the email is `@gmail.com` or the token has an `hd` (Google Workspace) claim
+  - the user is not an admin
+- Otherwise the response is 409 `GOOGLE_LINK_NOT_ALLOWED`. Linking never changes a user's role.
+- If there is no user, a new `user` is created with no password.
+- Any pending sign-up for that email is deleted.
+- With no `GOOGLE_CLIENT_ID` configured, the endpoint returns 503 and the frontend hides the button.
+
+**Frontend**
+
+- Register leads to `/verify-email?email=…`. That page has one 6-digit code field (`autocomplete="one-time-code"`), a Verify button and a "Resend code" button with a 60-second countdown.
+- Code errors are 400s and show inline.
+- "Continue with Google" appears on the login and register pages only when `VITE_GOOGLE_CLIENT_ID` is set. It loads Google's script from `accounts.google.com/gsi/client`.
+
