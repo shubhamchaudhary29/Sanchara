@@ -86,6 +86,7 @@ describe('verify email page', () => {
     renderApp('/verify-email?email=asha%40example.com')
 
     await user.type(screen.getByLabelText(/6-digit code/i), '000000')
+    await user.type(screen.getByLabelText(/^password/i), 'secret123')
     await user.click(screen.getByRole('button', { name: /verify/i }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/isn't right/i)
