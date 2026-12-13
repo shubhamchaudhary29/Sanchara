@@ -38,11 +38,14 @@ describe('route guards', () => {
     expect(screen.getByText('My bookings')).toBeInTheDocument()
   })
 
-  it('keeps normal users out of the admin panel', () => {
+  it('shows normal users a 403 Forbidden page on the admin panel', () => {
     logInAs('user')
     renderAt('/admin', routes)
 
-    expect(screen.getByText('Home')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /forbidden/i })).toBeInTheDocument()
+    expect(screen.getByText('403')).toBeInTheDocument()
+    expect(screen.queryByText('Admin panel')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /go home/i })).toHaveAttribute('href', '/')
   })
 
   it('lets admins into the admin panel', () => {
