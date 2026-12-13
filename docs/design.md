@@ -276,7 +276,7 @@ rolls the count back. A label outside the grid, or listed twice, is 422 `INVALID
 or transaction that returns the count, so a seat is freed exactly once. A late payment never re-claims
 seats (it is refunded, as before).
 
-**Layout.** `GET /api/events/{id}/seats` → `{"scheme", "rows", "columns", "aisles", "seats":
+**Layout.** `GET /api/events/{id}/seats` → `{"scheme", "rows", "columns", "aisles_after", "seats":
 [{"label", "row", "col", "taken"}], "picks": "customer" | "server"}`. Holds count as taken. Deleted
 listings and suspended vendors' listings are 404. Never says who holds a seat.
 

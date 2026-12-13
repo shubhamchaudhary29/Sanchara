@@ -153,6 +153,7 @@ describe('booking a journey', () => {
 
     const review = await screen.findByRole('region', { name: /review/i })
     expect(within(review).getByText('3, 4')).toBeInTheDocument()
+    expect(screen.queryByText(/screen this way|pick \d+ seats?/i)).not.toBeInTheDocument()
     const book = fetch.mock.calls.find(([u]) => String(u).endsWith('/book'))!
     expect(JSON.parse(String(book[1]!.body))).toEqual({ tickets: 2 })
   })

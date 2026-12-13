@@ -65,6 +65,7 @@ describe('movie page', () => {
     const days = screen.getByRole('group', { name: /pick a date/i })
     expect(within(days).getByRole('button', { name: /thu.*28/i })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByRole('article')).toHaveLength(2) // two cinemas on the 28th
+    expect(screen.getByRole('article', { name: 'PVR Saket' })).toBeInTheDocument() // venue names have spaces
     expect(screen.getByRole('link', { name: /7:00 pm/i })).toBeInTheDocument()
 
     await userEvent.click(within(days).getByRole('button', { name: /fri.*29/i }))

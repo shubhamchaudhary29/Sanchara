@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../../api'
 import { bookSeats, fetchMyBookings, fetchSeatMap } from '../../api/bookings'
@@ -12,6 +12,8 @@ import SeatPicker from './SeatPicker'
 
 const MAX_PER_BOOKING = 10
 const newKey = () => crypto.randomUUID()
+
+type Hold = { choice: { seats: string[] } | { tickets: number }; key: string }
 
 type Step = 'count' | 'seats' | 'review' | 'done'
 
@@ -30,7 +32,16 @@ export default function BookFlow({ event }: { event: Event }) {
   const [booking, setBooking] = useState<Booking | null>(null)
 
   const max = Math.min(event.seats_available, MAX_PER_BOOKING)
-  const customerPicks = seatMap.data?.picks !== 'server'
+  // Each step moves focus to its heading, so screen readers hear that the page moved on.
+  const stepHeading = useRef<HTMLHeadingElement>(null)
+  const firstStep = useRef(true)
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false
+      return
+    }
+    stepHeading.current?.focus()
+  }, [step])
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['seat-map', event.id] })
@@ -39,8 +50,7 @@ export default function BookFlow({ event }: { event: Event }) {
   }
 
   /** Book, or pick up the unpaid booking this person already has for this show. */
-  async function holdOrResume(): Promise<Booking> {
-    const choice = customerPicks ? { seats: selected } : { tickets: count }
+  async function holdOrResume({ choice, key }: Hold): Promise<Booking> {
     try {
       return await bookSeats(event.id, choice, key)
     } catch (err) {
@@ -52,7 +62,7 @@ export default function BookFlow({ event }: { event: Event }) {
     }
   }
 
-  const hold = useMutation<Booking, Error>({
+  const hold = useMutation<Booking, Error, Hold>({
     mutationFn: holdOrResume,
     onSuccess: (b) => {
       setBooking(b)
@@ -81,9 +91,10 @@ export default function BookFlow({ event }: { event: Event }) {
   const chooseCount = (n: number) => {
     setCount(n)
     setSelected((s) => s.slice(-n))
-    setKey(newKey())
+    const fresh = newKey()
+    setKey(fresh)
     hold.reset()
-    if (seatMap.data?.picks === 'server') hold.mutate(undefined)
+    if (seatMap.data?.picks === 'server') hold.mutate({ choice: { tickets: n }, key: fresh })
     else setStep('seats')
   }
 
@@ -102,10 +113,24 @@ export default function BookFlow({ event }: { event: Event }) {
     </div>
   )
 
+  if (step === 'count' && (!event.can_book || event.seats_available === 0)) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4">
+        {header}
+        <div className="rounded-3xl p-6 ring-1 ring-current/15">
+          <h3 className="text-2xl font-bold">{event.seats_available === 0 ? 'Sold out' : 'Booking closed'}</h3>
+          <p className="mt-1 opacity-80">
+            {event.seats_available === 0 ? 'Every seat is taken. Try another time.' : 'This one has started or is no longer on sale.'}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   if (step === 'done' && booking) {
     return (
       <div className="mx-auto max-w-2xl space-y-5">
-        <p className="text-center font-display text-4xl font-bold">You're going!</p>
+        <h3 ref={stepHeading} tabIndex={-1} className="text-center font-display text-4xl font-bold outline-none">You're going!</h3>
         <Ticket booking={booking} event={event} />
         <div className="text-center">
           <Link to="/bookings" className="inline-block rounded-full bg-[var(--accent)] px-6 py-3 font-semibold text-[var(--on-accent)]">
@@ -122,7 +147,7 @@ export default function BookFlow({ event }: { event: Event }) {
       <section aria-labelledby="review-title" className="mx-auto max-w-md space-y-5">
         {header}
         <div className="space-y-3 rounded-3xl p-6 ring-1 ring-current/15">
-          <h3 id="review-title" className="text-xl font-bold">Review your booking</h3>
+          <h3 id="review-title" ref={stepHeading} tabIndex={-1} className="text-xl font-bold outline-none">Review your booking</h3>
           {booking.seat_labels?.length ? (
             <div className="flex justify-between gap-4"><span className="opacity-80">Seats</span><span className="font-semibold">{booking.seat_labels.join(', ')}</span></div>
           ) : null}
@@ -154,6 +179,9 @@ export default function BookFlow({ event }: { event: Event }) {
             {count} {count === 1 ? 'seat' : 'seats'} · change
           </button>
         </div>
+        <h3 ref={stepHeading} tabIndex={-1} className="text-xl font-bold outline-none">
+          Pick {count} {count === 1 ? 'seat' : 'seats'}
+        </h3>
         {seatMap.isPending ? (
           <div className="h-48 animate-pulse rounded-3xl bg-current/10" aria-label="Loading seats" />
         ) : seatMap.isError ? (
@@ -167,7 +195,7 @@ export default function BookFlow({ event }: { event: Event }) {
             <p className="text-sm text-ink-soft">{selected.length ? selected.join(', ') : `Pick ${count} ${count === 1 ? 'seat' : 'seats'}`}</p>
             <p className="font-display text-2xl font-bold">{formatPrice(price * count)}</p>
           </div>
-          <Button onClick={() => hold.mutate(undefined)} disabled={!ready || hold.isPending}>
+          <Button onClick={() => hold.mutate({ choice: { seats: selected }, key })} disabled={!ready || hold.isPending}>
             {hold.isPending ? 'Holding seats…' : 'Continue'}
           </Button>
         </div>
@@ -179,14 +207,15 @@ export default function BookFlow({ event }: { event: Event }) {
     <div className="mx-auto max-w-lg space-y-6">
       {header}
       <div role="group" aria-labelledby="how-many" className="space-y-4 rounded-3xl p-6 ring-1 ring-current/15">
-        <h3 id="how-many" className="text-2xl font-bold">How many seats?</h3>
+        <h3 id="how-many" ref={stepHeading} tabIndex={-1} className="text-2xl font-bold outline-none">How many seats?</h3>
         <div className="grid grid-cols-5 gap-2">
           {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
             <button
               key={n}
               type="button"
               onClick={() => chooseCount(n)}
-              disabled={hold.isPending}
+              aria-pressed={n === count}
+              disabled={hold.isPending || !seatMap.data}
               className={`h-14 rounded-2xl text-xl font-bold tabular-nums ring-1 ring-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] ${n === count ? 'bg-[var(--accent)] text-[var(--on-accent)]' : ''}`}
             >
               {n}
