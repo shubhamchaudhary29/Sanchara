@@ -152,6 +152,13 @@ class ConfirmationMailer:
             self.repo.release(booking_id)
             self.commit()
             return False
+        except Exception:
+            # Anything unexpected: give the claim back and move on, so one bad ticket can't
+            # stop the others (the sweep retries it later).
+            log.exception("Ticket email for booking %s failed unexpectedly", booking_id)
+            self.repo.release(booking_id)
+            self.commit()
+            return False
         self.repo.mark_sent(booking_id, self.now())
         self.commit()
         return True
@@ -189,9 +196,13 @@ def ticket_email(t: Ticket) -> EmailMessage:
         "",
         "Sanchara",
     ]
-    return EmailMessage(
-        to=t.email, subject=f"Your {word} is booked: {t.event_name}", text="\n".join(lines)
-    )
+    subject = _one_line(f"Your {word} is booked: {t.event_name}")
+    return EmailMessage(to=t.email, subject=subject, text="\n".join(lines))
+
+
+def _one_line(text: str) -> str:
+    """Never let listing text add lines to an email header."""
+    return " ".join(text.split())
 
 
 def _rupees(amount: Decimal) -> str:

@@ -1,3 +1,4 @@
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -26,6 +27,16 @@ def _zero_or_at_least_one(price: Decimal | None) -> Decimal | None:
 
 Place = Field(default=None, min_length=1, max_length=120)
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_TEXT_FIELDS = ("name", "venue", "origin", "destination", "operator")
+
+
+def _no_control_characters(value: str | None) -> str | None:
+    """Listing text ends up in email subjects and on tickets: one line, no control characters."""
+    if value is not None and _CONTROL.search(value):
+        raise ValueError("Use a single line of text, without line breaks or tabs.")
+    return value
+
 
 class EventCreate(BaseModel):
     code: str = Field(min_length=1, max_length=50)
@@ -41,6 +52,7 @@ class EventCreate(BaseModel):
     operator: str | None = Place
 
     _price = field_validator("ticket_price")(_zero_or_at_least_one)
+    _text = field_validator(*_TEXT_FIELDS)(_no_control_characters)
 
 
 class EventUpdate(BaseModel):
@@ -58,6 +70,8 @@ class EventUpdate(BaseModel):
     destination: str | None = Place
     arrives_at: AwareDatetime | None = None
     operator: str | None = Place
+
+    _text = field_validator(*_TEXT_FIELDS)(_no_control_characters)
 
     _price = field_validator("ticket_price")(_zero_or_at_least_one)
 
