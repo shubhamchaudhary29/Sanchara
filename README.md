@@ -2,6 +2,10 @@
 
 An event ticket booking system: browse upcoming concerts, conferences, matches and plays, book tickets, and manage your bookings. Admins create and manage events. Built test-first for the Incubyte TDD kata.
 
+**Live demo: https://sanchara-five.vercel.app/**
+
+Log in as a user with `asha@sanchara.dev` / `asha12345`, or as an admin with `admin@sanchara.dev` / `admin12345`.
+
 ![Upcoming events](docs/screenshots/02-events.png)
 
 The one thing I cared about most: **a booking is never wrong.** Ticketing breaks when lots of people go for the same few seats at once, the way IRCTC's Tatkal window does every morning. So the database itself guarantees there are no oversold seats, no double bookings when a request is retried, and no seats handed back twice on cancel, and each guarantee has a test that proves it.
