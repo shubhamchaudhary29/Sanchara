@@ -1,5 +1,17 @@
 # Test report
 
+## v2.2 (branch `v2`, after TB-65)
+
+Generated from real runs on 13 Dec 2026. CI runs the same suites on every pull request into `v2`.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 337 | all passing | 97% of app code (2,016 statements, 63 missed; CI floor: 90%) |
+| Frontend (Vitest + React Testing Library) | 80 in 17 files | all passing | pages, flows and the API client |
+
+What v2.1 and v2.2 added: vendor applications, review moves, ownership and suspension (the backend tests behind them); seat layouts, booking chosen seats, a taken seat returning 409 `SEAT_TAKEN`, and seats being released on cancel, expiry and sweep; and on the frontend the category sections, the movie flow, the seat map, journey search, tickets, error pop-ups and the vendor and admin screens.
+
+
 ## v2 (branch `v2`)
 
 Generated from real runs on 12 Dec 2026. CI runs the same suites on every pull request into `v2`.

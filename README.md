@@ -2,9 +2,9 @@
 
 A ticket booking system for movies, trains, buses and flights: search, book, pay with Razorpay, and manage your bookings. Admins create and manage listings, and listings can be imported from TMDB, the Indian Railways timetable and Duffel. Built test-first for the Incubyte TDD kata.
 
-> **Two versions.** `main` (tag `v1-submission`) is the Incubyte submission: an event booking system. The `v2` branch, built after submitting with the same ticket-by-ticket TDD process, adds the four categories, imported data and payments. This README describes v2; [what changed in v2](#v2-categories-imported-data-and-payments) is summarised below.
+> **Two versions.** `main` (tag `v1-submission`) is the Incubyte submission: an event booking system. The `v2` branch, built after submitting with the same ticket-by-ticket TDD process, adds the four categories, imported data, payments, vendors, seat maps and a category-first redesign. This README describes v2; [what changed in v2](#v2-categories-imported-data-and-payments) is summarised below.
 
-![Trains, searched by route](docs/screenshots/11-trains-route-search.png)
+![Home: four big tiles, one per category](docs/screenshots/20-home.png)
 
 The one thing I cared about most: **a booking is never wrong.** Ticketing breaks when lots of people go for the same few seats at once, the way IRCTC's Tatkal window does every morning. So the database itself guarantees there are no oversold seats, no double bookings when a request is retried, no seats handed back twice on cancel, and, since v2, no money taken without either a ticket or a refund. Each guarantee has a test that proves it.
 
@@ -14,7 +14,8 @@ The one thing I cared about most: **a booking is never wrong.** Ticketing breaks
 | --- | --- |
 | Visitor | Register and log in |
 | User | Browse movies, trains, buses and flights; search by name, route, travel date, venue and price; book and pay; see their bookings; cancel before departure (a paid booking is refunded in full) |
-| Admin | Everything a user can, plus create, edit and delete listings (with routes for trains, buses and flights) and add seats |
+| Vendor | A cinema, bus operator or travel desk that applied and was verified: list its own shows and trips, see its sales |
+| Admin | Everything a user can, plus create, edit and delete listings (with routes for trains, buses and flights), add seats, and verify, reject, suspend or reinstate vendors |
 
 ## Tech stack
 
@@ -129,8 +130,8 @@ Without the demo data, create the first admin with `python -m app.seed_admin` (i
 ## Tests
 
 ```bash
-make test        # backend: 234 tests on real Postgres, 97% coverage
-make web-test    # frontend: lint, strict type check and build, 53 tests
+make test        # backend: 337 tests on real Postgres, 97% coverage
+make web-test    # frontend: lint, strict type check and build, 80 tests
 ```
 
 The full results, per-file test lists and coverage table are in the **[test report](docs/test-report.md)**. The concurrency tests (overselling, bulk buyers, parallel idempotent requests, parallel cancels, and in v2 two sweepers at once and a payment racing the sweeper) run real overlapping transactions with no rollback fixture.
@@ -205,6 +206,42 @@ Amadeus closed its free flight API in July 2026, which is why flights come from 
 | Category tabs | Trips show the route with departure and arrival |
 | ![My bookings with payments](docs/screenshots/13-my-bookings-payments.png) | ![Admin route fields](docs/screenshots/14-admin-route-fields.png) |
 | Awaiting payment with Pay now, expired, refunded | Route fields appear for trains, buses and flights |
+
+## v2.1 and v2.2: vendors, seats and one section per category
+
+After v2 I asked for three more things: a vendor system, every category to feel like its own product, and clear messages when someone goes where they shouldn't. Same process: a plan, an agent critique, Jira tickets TB-43 to TB-65, and one red-green PR per ticket.
+
+**Vendors.** A business applies from **Sell on Sanchara**, and an admin verifies or rejects it with a reason. A verified vendor lists its own shows and trips, limited to the categories it was approved for, and sees its sales: totals per listing, never who bought. Vendor status is read from the database on every request, not from the token, so a suspension takes effect at once. A suspended vendor's listings disappear from search and can't be booked, because that check is part of the seat `UPDATE` itself. Someone else's listing returns 404, not 403, so ids can't be probed.
+
+**Seats.** Every listing has a seat layout from its category: movies are rows A, B, C… with an aisle down the middle, buses run 2 + 1, trains have 8-berth bays, and flights run A to F. Movies and buses let you pick seats on a map. Trains and flights assign the lowest free seats, the way IRCTC and airlines do at booking. A taken seat is a primary key violation on `booking_seats (event_id, seat_label)`, so two people can't get the same seat. The loser gets a 409 naming the seat, and the map refreshes. Seats come back the moment a booking is cancelled or a hold expires.
+
+**One section per category.** Home is just four tiles. Each category has its own page, colours and flow:
+
+- **Movies** work like BookMyShow: now showing → the movie's page with a date strip and showtimes ("Filling fast" and "Sold out" are written out) → how many seats → seat map → review with "Seats held till …" → pay → ticket.
+- **Trains, buses and flights** open on a big From ⇄ To and date search. Results read departure → duration → arrival, with "+1 day" when you arrive the next day.
+
+Every booking ends on a ticket for its category (movie ticket, train ticket with berths, bus ticket, boarding pass), and My bookings shows the same tickets.
+
+**Errors you can see.** A 403, a server error or a dropped connection opens one clear pop-up: the big status code, a plain sentence, and the request id to quote. Going to the admin panel as a normal user shows a full **403 · Forbidden** page, and an unknown address shows **404**. A taken seat or a bad form field stays inline, next to the thing you need to fix.
+
+| | |
+| --- | --- |
+| ![Now showing](docs/screenshots/21-now-showing.png) | ![Movie page](docs/screenshots/22-movie-page.png) |
+| Now showing | Date strip and showtimes |
+| ![Seat map](docs/screenshots/24-seat-map.png) | ![Ticket](docs/screenshots/25-ticket.png) |
+| Pick your seats; taken ones are struck through | You land on the ticket |
+| ![Trains](docs/screenshots/26-trains.png) | ![Flights](docs/screenshots/27-flights.png) |
+| Trains: departure, duration, arrival | Flights get their own colours |
+| ![Bus seats](docs/screenshots/29-bus-seats.png) | ![My bookings](docs/screenshots/30-my-bookings.png) |
+| Bus seat map, 2 + 1 | My bookings as tickets |
+| ![403 pop-up](docs/screenshots/33-forbidden-popup.png) | ![403 page](docs/screenshots/31-forbidden-page.png) |
+| An admin trying to sign up as a vendor: the server says no, the pop-up says why | A normal user opening /admin |
+| ![Admin vendors](docs/screenshots/34-admin-vendors.png) | ![Vendor dashboard](docs/screenshots/36-vendor-dashboard.png) |
+| Admin: the vendor queue | A vendor's sales and listings |
+| ![Rejected application](docs/screenshots/37-sell-rejected.png) | ![Phone](docs/screenshots/38-mobile-home.png) |
+| A rejected vendor sees the reason and can apply again | On a phone the sections move to a bottom tab bar |
+
+The screenshots come from a real run: the API on a fresh Postgres, the demo seed plus shows and vendors created through the API, and Chrome driven by Playwright. That run turned up four bugs the unit tests couldn't see: the phone tab bar was stuck under the header (a `backdrop-filter` makes `position: fixed` relative to the header), the movie section's dark background stopped at the content column, white text on the light movie accent was hard to read, and overnight trains looked like they arrived before they left. All four were fixed in TB-65.
 
 ## How it was built
 
