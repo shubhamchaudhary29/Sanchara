@@ -116,6 +116,7 @@ def test_two_parallel_cancels_return_the_seats_only_once(engine, committed_db) -
             starts_at=datetime.now(UTC) + timedelta(days=1),
             ticket_price=Decimal("100.00"),
             seats_available=6,
+            seat_capacity=10,  # 4 of them are already booked below
         )
         s.add_all([user, event])
         s.flush()

@@ -12,9 +12,9 @@ from app.events.models import Event
 
 INSERT = text(
     "INSERT INTO events "
-    "(id, code, name, venue, category, starts_at, ticket_price, seats_available) "
+    "(id, code, name, venue, category, starts_at, ticket_price, seats_available, seat_capacity) "
     "VALUES (gen_random_uuid(), :code, 'Show', 'Hall', :category, now() + interval '7 days', "
-    ":price, :seats)"
+    ":price, :seats, GREATEST(:seats, 0))"
 )
 
 
