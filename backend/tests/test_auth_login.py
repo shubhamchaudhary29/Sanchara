@@ -27,8 +27,8 @@ def test_valid_login_returns_a_signed_token_for_that_user(client: TestClient) ->
     claims = jwt.decode(body["access_token"], get_settings().jwt_secret, algorithms=["HS256"])
     assert claims["sub"] == user["id"]
     assert claims["role"] == "user"
-    minutes_left = (claims["exp"] - time.time()) / 60
-    assert 55 < minutes_left <= 60
+    days_left = (claims["exp"] - time.time()) / 86400
+    assert 6.99 < days_left <= 7  # you stay logged in for a week
 
 
 def test_wrong_password_returns_401(client: TestClient) -> None:
