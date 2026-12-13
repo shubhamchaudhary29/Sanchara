@@ -6,6 +6,7 @@ import { AdminRoute, ProtectedRoute } from './components/ProtectedRoute'
 import AdminPage from './pages/AdminPage'
 import EventsPage from './pages/EventsPage'
 import HomePage from './pages/HomePage'
+import MovieBookPage from './pages/movies/MovieBookPage'
 import MoviePage from './pages/movies/MoviePage'
 import NowShowingPage from './pages/movies/NowShowingPage'
 import LoginPage from './pages/LoginPage'
@@ -27,6 +28,7 @@ export default function App() {
                 <>
                   <Route index element={<NowShowingPage />} />
                   <Route path=":title" element={<MoviePage />} />
+                  <Route path=":title/book/:id" element={<MovieBookPage />} />
                 </>
               ) : (
                 <Route index element={<EventsPage category={c.key} />} />

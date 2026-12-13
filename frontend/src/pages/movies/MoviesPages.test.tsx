@@ -89,7 +89,7 @@ describe('movie page', () => {
     const soldOut = await screen.findByText('7:00 pm')
     expect(soldOut.closest('[aria-disabled="true"]')).not.toBeNull()
     expect(screen.getByText('Sold out')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /10:00 pm.*filling fast/i })).toHaveAttribute('href', '/book/b')
+    expect(screen.getByRole('link', { name: /10:00 pm.*filling fast/i })).toHaveAttribute('href', '/movies/Interstellar/book/b')
     expect(screen.getByRole('link', { name: /11:00 pm/i })).not.toHaveAccessibleName(/filling fast/i)
   })
 

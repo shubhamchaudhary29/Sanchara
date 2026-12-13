@@ -1,5 +1,5 @@
 import { api } from '.'
-import type { Booking, MyBooking, Page } from './types'
+import type { Booking, MyBooking, Page, SeatMap } from './types'
 
 export function bookTickets(eventId: string, tickets: number, idempotencyKey: string) {
   return api.request<Booking>(`/api/events/${eventId}/book`, {
@@ -8,6 +8,18 @@ export function bookTickets(eventId: string, tickets: number, idempotencyKey: st
     headers: { 'Idempotency-Key': idempotencyKey },
   })
 }
+
+/** Book chosen seats, or a number of tickets when the server assigns seats. */
+export function bookSeats(eventId: string, choice: { seats: string[] } | { tickets: number }, idempotencyKey: string) {
+  return api.request<Booking>(`/api/events/${eventId}/book`, {
+    method: 'POST',
+    body: choice,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
+}
+
+// Quiet: the booking page shows its own Retry.
+export const fetchSeatMap = (eventId: string) => api.request<SeatMap>(`/api/events/${eventId}/seats`, { quiet: true })
 
 // Quiet: My Bookings shows its own error with a Retry button.
 export const fetchMyBookings = () => api.request<Page<MyBooking>>('/api/bookings/me?limit=50', { quiet: true })
