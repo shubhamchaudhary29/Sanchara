@@ -115,7 +115,7 @@ function Showtime({ show }: { show: Event }) {
   }
   const filling = show.seats_available <= FILLING_FAST
   return (
-    <Link to={`/book/${show.id}`} className={`${chip} font-semibold ring-1 ring-[var(--accent)] hover:bg-[var(--accent)] hover:text-ink`}>
+    <Link to={`/movies/${encodeURIComponent(show.name)}/book/${show.id}`} className={`${chip} font-semibold ring-1 ring-[var(--accent)] hover:bg-[var(--accent)] hover:text-ink`}>
       <span>{time}</span>
       {filling && <span className="text-xs font-normal">Filling fast</span>}
     </Link>

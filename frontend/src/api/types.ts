@@ -40,6 +40,8 @@ export type Booking = {
   currency: string
   /** Set while the booking waits for payment: opens Razorpay Checkout. */
   payment: Payment | null
+  /** The seats this booking holds or held, e.g. ["C5", "C6"]. */
+  seat_labels?: string[] | null
 }
 
 export type BookingStatus = 'pending_payment' | 'confirmed' | 'cancelled' | 'expired'
@@ -61,4 +63,16 @@ export type Movie = {
   from_price: string
   shows: number
   cinemas: number
+}
+
+export type Seat = { label: string; row: number; col: number; taken: boolean }
+
+/** `GET /api/events/{id}/seats`. `picks` says whether the customer chooses seats or the server assigns them. */
+export type SeatMap = {
+  scheme: Category
+  rows: number
+  columns: number
+  aisles_after: number[]
+  picks: 'customer' | 'server'
+  seats: Seat[]
 }
