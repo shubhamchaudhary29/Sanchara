@@ -146,3 +146,19 @@ def test_daily_cap_holds_under_parallel_sends(committed_db) -> None:
     engine.dispose()
 
     assert granted.count(True) == 5
+
+
+def test_sign_up_codes_cannot_use_up_the_whole_allowance(db_session: Session) -> None:
+    """Codes get at most `code_share` of the day; ticket emails always have the rest."""
+    sender = ConsoleSender()
+    mailer = Mailer(
+        sender, EmailQuotaRepository(db_session), cap=3, code_share=2, commit=db_session.flush
+    )
+
+    mailer.send(HELLO, kind="code")
+    mailer.send(HELLO, kind="code")
+    with pytest.raises(EmailSendFailed):
+        mailer.send(HELLO, kind="code")
+    mailer.send(HELLO, kind="ticket")  # still goes out
+
+    assert len(sender.sent) == 3

@@ -58,7 +58,7 @@ class CodeExpiredError(BadRequestError):
 
 
 class MailerLike(Protocol):
-    def send(self, message: EmailMessage) -> None: ...
+    def send(self, message: EmailMessage, *, kind: str = "ticket") -> None: ...
 
 
 def hash_code(secret: str, email: str, code: str) -> str:
@@ -88,7 +88,7 @@ class SignupService:
         if self.users.get_by_email(email) is not None:
             # Say nothing different to the caller; tell the real owner instead.
             self.commit()
-            self.mailer.send(_account_exists(email))
+            self.mailer.send(_account_exists(email), kind="code")
             return
         code = _new_code()
         self.pending.save(
@@ -99,7 +99,7 @@ class SignupService:
             expires_at=now + CODE_LIFETIME,
         )
         self.commit()  # save first, then the slow network call
-        self.mailer.send(_code_mail(email, code))
+        self.mailer.send(_code_mail(email, code), kind="code")
 
     def resend(self, *, email: str) -> None:
         email = email.strip().lower()
@@ -110,7 +110,7 @@ class SignupService:
         )
         self.commit()
         if has_pending:
-            self.mailer.send(_code_mail(email, code))
+            self.mailer.send(_code_mail(email, code), kind="code")
 
     def verify(self, *, email: str, code: str, password: str) -> str:
         email = email.strip().lower()

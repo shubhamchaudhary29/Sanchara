@@ -377,3 +377,39 @@ def test_the_right_code_with_the_wrong_password_counts_as_a_guess(
     )
 
     assert response.json()["error"]["code"] == "CODE_EXPIRED"
+
+
+# --- sign-up spam (TB-85) ---
+
+
+def test_register_and_resend_are_limited_per_ip(api: TestClient) -> None:
+    """10 sign-up emails an hour from one address; register and resend share the count."""
+    results = [
+        api.post("/api/auth/register", json={**ASHA, "email": f"spam{i}@example.com"}).status_code
+        for i in range(9)
+    ]
+    results.append(
+        api.post("/api/auth/resend-code", json={"email": "other@example.com"}).status_code
+    )
+    blocked = api.post("/api/auth/register", json={**ASHA, "email": "spam-last@example.com"})
+
+    assert results == [202] * 10
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "TOO_MANY_ATTEMPTS"
+
+
+def test_sign_up_codes_are_sent_as_codes(db_session: Session) -> None:
+    """The sign-up flow tells the mailer these are codes, so they count against the code share."""
+    kinds: list[str] = []
+
+    class Recording:
+        def send(self, message: EmailMessage, *, kind: str = "ticket") -> None:
+            kinds.append(kind)
+
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_mailer] = lambda: Recording()
+    with TestClient(app) as client:
+        client.post("/api/auth/register", json=ASHA)
+
+    assert kinds == ["code"]

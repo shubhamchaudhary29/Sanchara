@@ -99,11 +99,18 @@ class Mailer:
         *,
         cap: int,
         commit: Callable[[], None],
+        code_share: int | None = None,
     ) -> None:
         self._sender, self._quota, self._cap, self._commit = sender, quota, cap, commit
+        self._code_share = cap if code_share is None else min(code_share, cap)
 
-    def send(self, message: EmailMessage) -> None:
-        if not self._quota.reserve(datetime.now(UTC).date(), cap=self._cap):
+    def send(self, message: EmailMessage, *, kind: str = "ticket") -> None:
+        """`kind="code"` for sign-up mail: it may use only `code_share` of the day, so a
+        flood of sign-ups can never stop ticket emails."""
+        today = datetime.now(UTC).date()
+        if kind == "code" and not self._quota.reserve(today, cap=self._code_share, kind="code"):
+            raise EmailSendFailed("We've sent too many sign-up emails today. Try again tomorrow.")
+        if not self._quota.reserve(today, cap=self._cap):
             raise EmailSendFailed("We've hit today's email limit. Please try again tomorrow.")
         self._commit()  # count the send before the slow network call
         self._sender.send(message)
