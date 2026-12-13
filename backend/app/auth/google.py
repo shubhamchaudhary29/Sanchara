@@ -1,7 +1,8 @@
 """Google sign-in: check a Google Identity Services ID token. Behind a Protocol, so tests
 never call Google."""
 
-from typing import NamedTuple, Protocol
+from collections.abc import Callable
+from typing import Any, NamedTuple, Protocol
 
 from app.core.errors import AppError
 
@@ -25,17 +26,20 @@ class GoogleVerifier(Protocol):
 
 class GoogleAuthVerifier:
     """The real check, with the google-auth library: signature (Google's rotating keys),
-    expiry, issuer (accounts.google.com) and audience (our client id)."""
+    expiry, issuer (accounts.google.com) and audience (our client id).
 
-    def __init__(self, client_id: str) -> None:
+    One transport (one HTTP session) is built up front and reused, so Google's keys are
+    fetched over a kept-alive connection and its cache headers are honoured."""
+
+    def __init__(
+        self, client_id: str, *, transport_factory: Callable[[], Any] | None = None
+    ) -> None:
         self._client_id = client_id
+        self._transport = (transport_factory or _session_transport)()
 
     def verify(self, credential: str) -> GoogleIdentity:
-        from google.auth.transport.requests import Request
-        from google.oauth2 import id_token
-
         try:
-            claims = id_token.verify_oauth2_token(credential, Request(), self._client_id)
+            claims = _verify_oauth2_token(credential, self._transport, self._client_id)
         except ValueError as exc:
             raise InvalidGoogleTokenError("That Google sign-in didn't check out.") from exc
         return GoogleIdentity(
@@ -45,3 +49,16 @@ class GoogleAuthVerifier:
             name=str(claims.get("name") or claims.get("email", "")).strip()[:100],
             hd=claims.get("hd"),
         )
+
+
+def _session_transport() -> Any:
+    import requests
+    from google.auth.transport.requests import Request
+
+    return Request(session=requests.Session())
+
+
+def _verify_oauth2_token(credential: str, transport: Any, audience: str) -> dict[str, Any]:
+    from google.oauth2 import id_token
+
+    return id_token.verify_oauth2_token(credential, transport, audience)
