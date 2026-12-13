@@ -8,6 +8,7 @@ from app.bookings.models import Booking
 from app.bookings.repository import BookingStore, DuplicateIdempotencyKey, DuplicatePendingHold
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.events.repository import EventStore
+from app.events.seating import lowest_free
 from app.payments.money import to_paise
 
 MAX_PAGE_SIZE = 100
@@ -70,6 +71,7 @@ class BookingService:
                         idempotency_key=idempotency_key,
                     )
                 )
+                self._assign_seats(booking)
         except DuplicatePendingHold:
             # A parallel request from the same user won the hold; our seats were rolled back.
             self._refuse_second_hold(user_id, event_id)
@@ -79,6 +81,19 @@ class BookingService:
             # reservation, so return the winner's booking instead.
             return self.bookings.get_by_key(user_id, idempotency_key), False
         return booking, True
+
+    def _assign_seats(self, booking: Booking) -> None:
+        """The lowest free seats in the listing's layout (the event row is locked here)."""
+        event = self.events.get_active(booking.event_id)
+        seats = lowest_free(
+            event.category,
+            event.seat_capacity,
+            taken=self.bookings.taken_seats(booking.event_id),
+            count=booking.tickets,
+        )
+        if seats is None:  # counts and seat rows disagree: refuse rather than oversell
+            raise ConflictError("Not enough seats left.", code="NOT_ENOUGH_SEATS")
+        self.bookings.hold_seats(booking, seats)
 
     def _refuse_second_hold(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         held = self.bookings.pending_for(user_id, event_id)

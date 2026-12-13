@@ -9,7 +9,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.bookings.models import Booking
+from app.bookings.models import Booking, BookingSeat
 from app.events.models import Event
 
 
@@ -39,6 +39,8 @@ class BookingStore(Protocol):
         self, *, now: datetime, event_id: uuid.UUID | None = None, batch: int = 100
     ) -> int: ...
     def attach_order(self, booking_id: uuid.UUID, order_id: str) -> None: ...
+    def taken_seats(self, event_id: uuid.UUID) -> set[str]: ...
+    def hold_seats(self, booking: Booking, labels: list[str]) -> None: ...
 
 
 class BookingRepository:
@@ -192,3 +194,34 @@ class BookingRepository:
         )
         self.session.expire_all()
         return expired or 0
+
+    def taken_seats(self, event_id: uuid.UUID) -> set[str]:
+        """Seats held or sold right now. Call with the event row locked (after reserve_seats)."""
+        return set(
+            self.session.scalars(
+                select(BookingSeat.seat_label)
+                .join(Booking, Booking.id == BookingSeat.booking_id)
+                .where(
+                    BookingSeat.event_id == event_id,
+                    Booking.status.in_(("pending_payment", "confirmed")),
+                )
+            )
+        )
+
+    def hold_seats(self, booking: Booking, labels: list[str]) -> None:
+        """Give the booking these seats. Rows left by bookings that are no longer live are
+        cleared first (the event row is locked, so nobody else is choosing seats here)."""
+        self.session.execute(
+            text(
+                "DELETE FROM booking_seats bs USING bookings b "
+                "WHERE bs.booking_id = b.id AND bs.event_id = :e "
+                "AND b.status NOT IN ('pending_payment', 'confirmed')"
+            ),
+            {"e": booking.event_id},
+        )
+        self.session.add_all(
+            BookingSeat(event_id=booking.event_id, seat_label=s, booking_id=booking.id)
+            for s in labels
+        )
+        booking.seat_labels = labels
+        self.session.flush()

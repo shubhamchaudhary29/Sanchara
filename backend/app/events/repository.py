@@ -157,7 +157,10 @@ class EventRepository:
         updated = self.session.scalar(
             _owned_by(update(Event), vendor_id)
             .where(Event.id == event_id, Event.deleted_at.is_(None))
-            .values(seats_available=Event.seats_available + seats)
+            .values(
+                seats_available=Event.seats_available + seats,
+                seat_capacity=Event.seat_capacity + seats,
+            )
             .returning(Event.id)
             .execution_options(synchronize_session=False)
         )
