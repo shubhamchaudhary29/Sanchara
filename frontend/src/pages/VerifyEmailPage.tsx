@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { Alert, AuthCard, Button, Field } from '../components/ui'
@@ -13,6 +13,10 @@ export default function VerifyEmailPage() {
   const email = params.get('email') ?? ''
   const navigate = useNavigate()
   const { signIn } = useAuth()
+  const location = useLocation()
+  // From Register the password comes along in memory; after a refresh we have to ask again.
+  const carried = (location.state as { password?: string } | null)?.password ?? ''
+  const [password, setPassword] = useState(carried)
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -41,7 +45,7 @@ export default function VerifyEmailPage() {
     try {
       const { access_token } = await api.request<{ access_token: string }>('/api/auth/verify-email', {
         method: 'POST',
-        body: { email, code },
+        body: { email, code, password },
         quiet: true,
       })
       signIn(access_token)
@@ -49,6 +53,8 @@ export default function VerifyEmailPage() {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'CODE_EXPIRED') {
         setError('This code has expired or had too many tries. Ask for a new one below.')
+      } else if (err instanceof ApiError && err.code === 'INVALID_CODE' && !carried) {
+        setError("That code or password isn't right. Check both and try again.")
       } else if (err instanceof ApiError && err.status === 422) {
         setError('The code is the 6 digits in the email.')
       } else {
@@ -90,7 +96,18 @@ export default function VerifyEmailPage() {
           required
           className="w-full rounded-xl border border-line bg-card px-4 py-3 text-center font-mono text-3xl tracking-[0.5em] outline-none focus:border-saffron focus:ring-2 focus:ring-saffron/40"
         />
-        <Button type="submit" className="w-full !py-3 text-base" disabled={busy || code.length !== 6}>
+        {!carried && (
+          <Field
+            id="password"
+            label="Password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        )}
+        <Button type="submit" className="w-full !py-3 text-base" disabled={busy || code.length !== 6 || !password}>
           {busy ? 'Checking…' : 'Verify and continue'}
         </Button>
       </form>

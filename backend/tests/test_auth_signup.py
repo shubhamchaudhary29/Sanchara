@@ -104,7 +104,11 @@ def test_the_right_code_creates_the_user_and_logs_them_in(
 
     response = api.post(
         "/api/auth/verify-email",
-        json={"email": "asha@example.com", "code": code_in(outbox.sent[0])},
+        json={
+            "email": "asha@example.com",
+            "code": code_in(outbox.sent[0]),
+            "password": ASHA["password"],
+        },
     )
 
     assert response.status_code == 200
@@ -116,7 +120,11 @@ def test_the_right_code_creates_the_user_and_logs_them_in(
     assert login.status_code == 200
     again = api.post(
         "/api/auth/verify-email",
-        json={"email": "asha@example.com", "code": code_in(outbox.sent[0])},
+        json={
+            "email": "asha@example.com",
+            "code": code_in(outbox.sent[0]),
+            "password": ASHA["password"],
+        },
     )
     assert again.json()["error"]["code"] == "INVALID_CODE"  # the code is used up
 
@@ -128,8 +136,14 @@ def test_a_wrong_code_and_an_unknown_email_get_the_same_error(
     right = code_in(outbox.sent[0])
     wrong = "000000" if right != "000000" else "111111"
 
-    wrong_code = api.post("/api/auth/verify-email", json={"email": ASHA["email"], "code": wrong})
-    unknown = api.post("/api/auth/verify-email", json={"email": "ghost@example.com", "code": wrong})
+    wrong_code = api.post(
+        "/api/auth/verify-email",
+        json={"email": ASHA["email"], "code": wrong, "password": ASHA["password"]},
+    )
+    unknown = api.post(
+        "/api/auth/verify-email",
+        json={"email": "ghost@example.com", "code": wrong, "password": ASHA["password"]},
+    )
 
     assert wrong_code.status_code == unknown.status_code == 400
     assert wrong_code.json()["error"]["code"] == unknown.json()["error"]["code"] == "INVALID_CODE"
@@ -144,7 +158,12 @@ def test_an_expired_code_is_refused(
     )
 
     response = api.post(
-        "/api/auth/verify-email", json={"email": ASHA["email"], "code": code_in(outbox.sent[0])}
+        "/api/auth/verify-email",
+        json={
+            "email": ASHA["email"],
+            "code": code_in(outbox.sent[0]),
+            "password": ASHA["password"],
+        },
     )
 
     assert response.status_code == 400
@@ -157,15 +176,24 @@ def test_five_wrong_guesses_kill_the_code(api: TestClient, outbox: ConsoleSender
     wrong = "000000" if right != "000000" else "111111"
 
     for _ in range(5):
-        api.post("/api/auth/verify-email", json={"email": ASHA["email"], "code": wrong})
-    response = api.post("/api/auth/verify-email", json={"email": ASHA["email"], "code": right})
+        api.post(
+            "/api/auth/verify-email",
+            json={"email": ASHA["email"], "code": wrong, "password": ASHA["password"]},
+        )
+    response = api.post(
+        "/api/auth/verify-email",
+        json={"email": ASHA["email"], "code": right, "password": ASHA["password"]},
+    )
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "CODE_EXPIRED"
 
 
 def test_a_code_must_be_six_digits(api: TestClient) -> None:
-    response = api.post("/api/auth/verify-email", json={"email": ASHA["email"], "code": "12ab"})
+    response = api.post(
+        "/api/auth/verify-email",
+        json={"email": ASHA["email"], "code": "12ab", "password": ASHA["password"]},
+    )
 
     assert response.status_code == 422
 
@@ -235,9 +263,15 @@ def test_a_resent_code_replaces_the_old_one(
     assert response.status_code == 202
     old, new = code_in(outbox.sent[0]), code_in(outbox.sent[1])
     if old != new:
-        stale = api.post("/api/auth/verify-email", json={"email": ASHA["email"], "code": old})
+        stale = api.post(
+            "/api/auth/verify-email",
+            json={"email": ASHA["email"], "code": old, "password": ASHA["password"]},
+        )
         assert stale.json()["error"]["code"] == "INVALID_CODE"
-    fresh = api.post("/api/auth/verify-email", json={"email": ASHA["email"], "code": new})
+    fresh = api.post(
+        "/api/auth/verify-email",
+        json={"email": ASHA["email"], "code": new, "password": ASHA["password"]},
+    )
     assert fresh.status_code == 200
 
 
@@ -260,7 +294,8 @@ def test_registering_again_replaces_the_password(
     api.post("/api/auth/register", json={**ASHA, "password": "second-pass"})
 
     api.post(
-        "/api/auth/verify-email", json={"email": ASHA["email"], "code": code_in(outbox.sent[1])}
+        "/api/auth/verify-email",
+        json={"email": ASHA["email"], "code": code_in(outbox.sent[1]), "password": "second-pass"},
     )
 
     first = api.post("/api/auth/login", json={"email": ASHA["email"], "password": "first-pass"})
@@ -295,3 +330,50 @@ def test_a_pending_signup_cannot_log_in(api: TestClient) -> None:
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
+
+
+# --- hijacking (TB-83) ---
+
+
+def test_someone_who_re_registers_your_address_cannot_set_your_password(
+    api: TestClient, db_session: Session, outbox: ConsoleSender
+) -> None:
+    """Asha signs up; an attacker re-registers her address with their own password; Asha
+    then types the newest code from her inbox. No account may end up with the attacker's
+    password."""
+    api.post("/api/auth/register", json=ASHA)
+    age_last_send(db_session)
+    api.post("/api/auth/register", json={**ASHA, "password": "attacker-pass"})
+    newest = code_in(outbox.sent[-1])
+
+    asha = api.post(
+        "/api/auth/verify-email",
+        json={"email": ASHA["email"], "code": newest, "password": ASHA["password"]},
+    )
+
+    assert asha.status_code == 400
+    assert asha.json()["error"]["code"] == "INVALID_CODE"
+    assert users_named(db_session, "asha@example.com") == 0
+    attacker = api.post(
+        "/api/auth/login", json={"email": ASHA["email"], "password": "attacker-pass"}
+    )
+    assert attacker.status_code == 401
+
+
+def test_the_right_code_with_the_wrong_password_counts_as_a_guess(
+    api: TestClient, outbox: ConsoleSender
+) -> None:
+    api.post("/api/auth/register", json=ASHA)
+    right = code_in(outbox.sent[0])
+
+    for _ in range(5):
+        api.post(
+            "/api/auth/verify-email",
+            json={"email": ASHA["email"], "code": right, "password": "not-my-password"},
+        )
+    response = api.post(
+        "/api/auth/verify-email",
+        json={"email": ASHA["email"], "code": right, "password": ASHA["password"]},
+    )
+
+    assert response.json()["error"]["code"] == "CODE_EXPIRED"

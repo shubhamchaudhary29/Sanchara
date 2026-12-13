@@ -40,7 +40,11 @@ def register(body: RegisterRequest, db: DbSession, mailer: MailerDep) -> CheckIn
 
 @router.post("/verify-email", response_model=TokenOut)
 def verify_email(body: VerifyEmailRequest, db: DbSession, mailer: MailerDep) -> TokenOut:
-    return TokenOut(access_token=signup(db, mailer).verify(email=body.email, code=body.code))
+    return TokenOut(
+        access_token=signup(db, mailer).verify(
+            email=body.email, code=body.code, password=body.password
+        )
+    )
 
 
 @router.post("/resend-code", status_code=status.HTTP_202_ACCEPTED, response_model=CheckInboxOut)
