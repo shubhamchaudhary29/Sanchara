@@ -61,8 +61,14 @@ class MailerLike(Protocol):
     def send(self, message: EmailMessage, *, kind: str = "ticket") -> None: ...
 
 
+def code_key(secret: str) -> bytes:
+    """A key just for sign-up codes, derived from the JWT secret, so the two uses never share
+    a key directly."""
+    return hmac.new(secret.encode(), b"sanchara/signup-codes", hashlib.sha256).digest()
+
+
 def hash_code(secret: str, email: str, code: str) -> str:
-    return hmac.new(secret.encode(), f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new(code_key(secret), f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
 class SignupService:

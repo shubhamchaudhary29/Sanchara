@@ -13,7 +13,7 @@ TEST_DATABASE_URL = os.environ.setdefault(
     "postgresql+psycopg://postgres:postgres@localhost:5432/sanchara_test",
 )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
-os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production")
+os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production-32chars+")
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
