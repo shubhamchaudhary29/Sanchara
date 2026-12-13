@@ -87,7 +87,7 @@ export function CategoryTabs({ params, setParams }: Props) {
 
 const TRIP_TABS = ['train', 'bus', 'flight']
 
-export default function EventFilters({ params, setParams }: Props) {
+export default function EventFilters({ params, setParams, hideTabs = false }: Props & { hideTabs?: boolean }) {
   const category = params.get('category') ?? ''
   const trips = TRIP_TABS.includes(category)
   const hasFilters = [...params.keys()].some((key) => key !== 'category')
@@ -98,7 +98,7 @@ export default function EventFilters({ params, setParams }: Props) {
 
   return (
     <section className="space-y-4 rounded-3xl border border-line bg-card p-4 sm:p-5">
-      <CategoryTabs params={params} setParams={setParams} />
+      {!hideTabs && <CategoryTabs params={params} setParams={setParams} />}
       {/* key: the route inputs start fresh when the tab changes */}
       <div key={category} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2">
