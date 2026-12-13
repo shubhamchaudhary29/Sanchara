@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from '../../test/fixtures'
@@ -84,12 +84,14 @@ describe('Sell on Sanchara', () => {
   it('offers Sell to users but not to admins', async () => {
     serve(() => ({ body: page([]) }))
     const { unmount } = renderApp('/')
-    expect(await screen.findByRole('link', { name: /sell on sanchara/i })).toHaveAttribute('href', '/sell')
+    await userEvent.click(await screen.findByRole('button', { name: /account menu/i }))
+    expect(screen.getByRole('menuitem', { name: /sell on sanchara/i })).toHaveAttribute('href', '/sell')
     unmount()
 
     logInAs('admin')
     renderApp('/')
-    await screen.findByRole('link', { name: /admin/i })
-    await waitFor(() => expect(screen.queryByRole('link', { name: /sell on sanchara/i })).not.toBeInTheDocument())
+    await userEvent.click(await screen.findByRole('button', { name: /account menu/i }))
+    expect(screen.getByRole('menuitem', { name: /admin/i })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /sell on sanchara/i })).not.toBeInTheDocument()
   })
 })

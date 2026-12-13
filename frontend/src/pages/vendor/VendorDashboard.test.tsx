@@ -90,6 +90,7 @@ describe('vendor dashboard', () => {
     renderApp('/vendor')
 
     expect(await screen.findByRole('heading', { name: /forbidden/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /sell on sanchara/i })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /account menu/i }))
+    expect(screen.getByRole('menuitem', { name: /sell on sanchara/i })).toBeInTheDocument()
   })
 })
