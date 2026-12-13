@@ -46,7 +46,7 @@ def test_reusing_an_idempotency_key_for_a_different_booking_is_refused(
         assert response.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
 
 
-@pytest.mark.parametrize("bad", ["has spaces", "x" * 65, "line\tbreak", "ünïcode"])
+@pytest.mark.parametrize("bad", ["has spaces", "x" * 65, "line\tbreak", "<script>"])
 def test_a_bad_request_id_is_replaced(client: TestClient, bad: str) -> None:
     response = client.get("/api/health", headers={"X-Request-ID": bad})
 
