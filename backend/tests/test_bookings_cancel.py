@@ -56,7 +56,7 @@ def test_another_user_cannot_cancel_my_booking(
 
     response = cancel(client, theirs, booking_id)
 
-    assert response.status_code == 403
+    assert response.status_code == 404  # same as a booking that doesn't exist
     db_session.refresh(event)
     assert event.seats_available == 8
 
