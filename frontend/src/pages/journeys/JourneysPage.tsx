@@ -5,7 +5,7 @@ import { fetchEvents, journeyQuery } from '../../api/events'
 import type { Category, Event } from '../../api/types'
 import { Alert, Button } from '../../components/ui'
 import { categoryInfo } from '../../lib/categories'
-import { formatDuration, formatPrice, formatTime, seatsLabel } from '../../lib/format'
+import { dayOffset, formatDuration, formatPrice, formatTime, seatsLabel } from '../../lib/format'
 
 type Transport = Exclude<Category, 'movie'>
 
@@ -118,7 +118,7 @@ function SearchCard({ category, params, onSearch }: { category: Transport; param
           className="rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-line hover:ring-[var(--accent)]">
           Filters
         </button>
-        <button type="submit" className="rounded-full bg-[var(--accent)] px-10 py-3.5 text-lg font-bold text-paper">
+        <button type="submit" className="rounded-full bg-[var(--accent)] px-10 py-3.5 text-lg font-bold text-[var(--on-accent)]">
           Search
         </button>
       </div>
@@ -149,7 +149,12 @@ function JourneyRow({ trip, bookTo }: { trip: Event; bookTo: string }) {
             <div className="mt-1 h-px bg-current" aria-hidden="true" />
           </div>
           <div className="text-right">
-            <p className="font-display text-3xl font-bold">{trip.arrives_at ? formatTime(trip.arrives_at) : ''}</p>
+            <p className="font-display text-3xl font-bold">
+              {trip.arrives_at ? formatTime(trip.arrives_at) : ''}
+              {trip.arrives_at && dayOffset(trip.starts_at, trip.arrives_at) && (
+                <sup className="ml-1 font-sans text-xs font-semibold text-[var(--accent)]">{dayOffset(trip.starts_at, trip.arrives_at)}</sup>
+              )}
+            </p>
             <p className={airport ? 'text-lg font-semibold' : 'text-sm'}>{trip.destination}</p>
           </div>
         </div>
@@ -160,7 +165,7 @@ function JourneyRow({ trip, bookTo }: { trip: Event; bookTo: string }) {
           <p className="text-sm text-ink-soft">{seatsLabel(trip.seats_available)}</p>
         </div>
         {trip.can_book && trip.seats_available > 0 ? (
-          <Link to={bookTo} className="rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-paper">Book</Link>
+          <Link to={bookTo} className="rounded-full bg-[var(--accent)] px-6 py-3 font-bold text-[var(--on-accent)]">Book</Link>
         ) : (
           trip.seats_available > 0 && <span className="text-sm font-semibold text-ink-soft">Closed</span>
         )}

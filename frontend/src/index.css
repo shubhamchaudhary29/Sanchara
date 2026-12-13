@@ -30,10 +30,14 @@
 /* Each section sets its own palette; shared components read these variables. */
 .section-theme {
   --accent: var(--color-saffron-dark);
+  --on-accent: var(--color-paper);
   --hero-bg: var(--color-ink);
   --hero-ink: var(--color-paper);
   background: var(--section-bg, transparent);
   color: var(--section-ink, inherit);
+  /* Paint the section's colour edge to edge, not just inside the content column. */
+  box-shadow: 0 0 0 100vmax var(--section-bg, transparent);
+  clip-path: inset(0 -100vmax);
 }
 .section-hero {
   background: var(--hero-bg);
@@ -44,6 +48,7 @@
   --section-ink: var(--color-paper);
   --hero-bg: #241f3d;
   --accent: #f0a45c; /* "saffron glow": 8.7:1 on ink */
+  --on-accent: var(--color-ink);
 }
 [data-category="train"] {
   --hero-bg: var(--color-saffron-dark);

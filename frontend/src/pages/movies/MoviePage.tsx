@@ -74,7 +74,7 @@ export default function MoviePage() {
                   aria-pressed={on}
                   onClick={() => setPicked(key)}
                   className={`flex min-w-16 flex-col items-center rounded-2xl px-3 py-2 tabular-nums ${
-                    on ? 'bg-[var(--accent)] text-ink' : 'bg-white/5 ring-1 ring-white/15 hover:bg-white/10'
+                    on ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-white/5 ring-1 ring-white/15 hover:bg-white/10'
                   }`}
                 >
                   <span className="text-xs font-semibold uppercase">{p.weekday}</span>
@@ -115,7 +115,7 @@ function Showtime({ show }: { show: Event }) {
   }
   const filling = show.seats_available <= FILLING_FAST
   return (
-    <Link to={`/movies/${encodeURIComponent(show.name)}/book/${show.id}`} className={`${chip} font-semibold ring-1 ring-[var(--accent)] hover:bg-[var(--accent)] hover:text-ink`}>
+    <Link to={`/movies/${encodeURIComponent(show.name)}/book/${show.id}`} className={`${chip} font-semibold ring-1 ring-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)]`}>
       <span>{time}</span>
       {filling && <span className="text-xs font-normal">Filling fast</span>}
     </Link>

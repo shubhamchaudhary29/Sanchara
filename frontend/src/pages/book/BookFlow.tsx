@@ -108,7 +108,7 @@ export default function BookFlow({ event }: { event: Event }) {
         <p className="text-center font-display text-4xl font-bold">You're going!</p>
         <Ticket booking={booking} event={event} />
         <div className="text-center">
-          <Link to="/bookings" className="inline-block rounded-full bg-[var(--accent)] px-6 py-3 font-semibold text-paper">
+          <Link to="/bookings" className="inline-block rounded-full bg-[var(--accent)] px-6 py-3 font-semibold text-[var(--on-accent)]">
             All my bookings
           </Link>
         </div>
@@ -187,7 +187,7 @@ export default function BookFlow({ event }: { event: Event }) {
               type="button"
               onClick={() => chooseCount(n)}
               disabled={hold.isPending}
-              className={`h-14 rounded-2xl text-xl font-bold tabular-nums ring-1 ring-[var(--accent)] hover:bg-[var(--accent)] hover:text-ink ${n === count ? 'bg-[var(--accent)] text-ink' : ''}`}
+              className={`h-14 rounded-2xl text-xl font-bold tabular-nums ring-1 ring-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] ${n === count ? 'bg-[var(--accent)] text-[var(--on-accent)]' : ''}`}
             >
               {n}
             </button>

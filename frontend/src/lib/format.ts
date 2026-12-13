@@ -50,3 +50,13 @@ export function formatDuration(startIso: string, endIso: string): string {
   if (!h) return `${m}m`
   return m ? `${h}h ${m}m` : `${h}h`
 }
+
+/** "+1 day" when a journey arrives on a later calendar day (viewer's time zone), else "". */
+export function dayOffset(startIso: string, endIso: string): string {
+  const day = (iso: string) => {
+    const d = new Date(iso)
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  }
+  const days = Math.round((day(endIso) - day(startIso)) / 86400000)
+  return days > 0 ? `+${days} ${days === 1 ? 'day' : 'days'}` : ''
+}
