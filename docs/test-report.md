@@ -1,5 +1,27 @@
 # Test report
 
+## v2.4 (branch `v2`, after TB-81)
+
+Generated from real runs on 13 Dec 2026.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 375 | all passing | 96% of app code (2,455 statements, 98 missed) |
+| Frontend (Vitest + React Testing Library) | 106 in 20 files | all passing | |
+
+**Live run** (API on a fresh Postgres, emails printed to the console, Chrome driven by Playwright):
+
+- the landing page shows for visitors
+- `/flights` while logged out goes to login, then back to `/flights`
+- booking a flight shows the booked pop-up
+- My bookings renders its tabs and rows, View ticket opens the full ticket, and it fits a 390px phone
+- no console errors
+
+The run found one bug. The ticket email was never sent, because the background task ran before the request committed. `test_confirmation_after_commit.py` reproduces it with real commits. After the fix, a live booking was mailed.
+
+One full-suite run showed a single failure that didn't reproduce in the next four runs. I'm noting it here rather than hiding it.
+
+
 ## v2.3 (branch `v2`, after TB-74)
 
 Generated from real runs on 13 Dec 2026.

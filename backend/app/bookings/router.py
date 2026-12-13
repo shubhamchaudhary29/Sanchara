@@ -65,7 +65,9 @@ def book_tickets(
     if not created:
         response.status_code = status.HTTP_200_OK
     if booking.status == "confirmed":
-        # After the response (and the commit): the claim makes a replay send nothing more.
+        # Commit now: background tasks run before get_db's own commit, and the task's separate
+        # session must see this booking. The claim makes a replay send nothing more.
+        db.commit()
         background.add_task(send_ticket, booking.id)
     out = BookingOut.model_validate(booking)
     out.payment = payment and PaymentOut.model_validate(payment)

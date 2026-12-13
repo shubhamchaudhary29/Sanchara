@@ -2,9 +2,9 @@
 
 A ticket booking system for movies, trains, buses and flights: search, book, pay with Razorpay, and manage your bookings. Admins create and manage listings, and listings can be imported from TMDB, the Indian Railways timetable and Duffel. Built test-first for the Incubyte TDD kata.
 
-> **Two versions.** `main` (tag `v1-submission`) is the Incubyte submission: an event booking system. The `v2` branch, built after submitting with the same ticket-by-ticket TDD process, adds the four categories, imported data, payments, vendors, seat maps and a category-first redesign. This README describes v2; [what changed in v2](#v2-categories-imported-data-and-payments) is summarised below.
+> **Two versions.** `main` (tag `v1-submission`) is the Incubyte submission: an event booking system. The `v2` branch, built after submitting with the same ticket-by-ticket TDD process, adds the four categories, imported data, payments, vendors, seat maps, a category-first redesign, verified sign-up and a landing page. This README describes v2; [what changed in v2](#v2-categories-imported-data-and-payments) is summarised below.
 
-![Home: four big tiles, one per category](docs/screenshots/20-home.png)
+![The landing page visitors see first](docs/screenshots/41-landing.png)
 
 The one thing I cared about most: **a booking is never wrong.** Ticketing breaks when lots of people go for the same few seats at once, the way IRCTC's Tatkal window does every morning. So the database itself guarantees there are no oversold seats, no double bookings when a request is retried, no seats handed back twice on cancel, and, since v2, no money taken without either a ticket or a refund. Each guarantee has a test that proves it.
 
@@ -149,8 +149,8 @@ Without the demo data, create the first admin with `python -m app.seed_admin` (i
 ## Tests
 
 ```bash
-make test        # backend: 363 tests on real Postgres, 97% coverage
-make web-test    # frontend: lint, strict type check and build, 93 tests
+make test        # backend: 375 tests on real Postgres, 96% coverage
+make web-test    # frontend: lint, strict type check and build, 106 tests
 ```
 
 The full results, per-file test lists and coverage table are in the **[test report](docs/test-report.md)**. The concurrency tests (overselling, bulk buyers, parallel idempotent requests, parallel cancels, and in v2 two sweepers at once and a payment racing the sweeper) run real overlapping transactions with no rollback fixture.
@@ -180,7 +180,7 @@ All endpoints except the sign-up and login ones and health need `Authorization: 
 | `POST /api/events/{id}/add-seats` | admin | Release more seats |
 | `POST /api/events/{id}/book` | user | Book 1 to 10 tickets; optional `Idempotency-Key` header. With payments on, holds the seats and returns a Razorpay order |
 | `POST /api/bookings/{id}/payment/verify` | the booker | Confirm a hold with Checkout's signed result (a late payment is refunded) |
-| `GET /api/bookings/me` | user | My bookings, newest first, with `can_cancel`, the order to resume an unpaid one, and any refund |
+| `GET /api/bookings/me` | user | My bookings, newest first, with `can_cancel`, the order to resume an unpaid one, and any refund; `?when=upcoming` or `?when=past` splits them |
 | `POST /api/bookings/{id}/cancel` | the booker | Cancel before departure, once; a paid booking is refunded in full |
 | `GET /api/health` | anyone | Liveness and database check |
 
@@ -282,6 +282,22 @@ The details that keep codes safe:
 - **Gmail's quota is protected.** A shared daily cap is counted atomically, and the mail is sent only after the database commit.
 
 A login now lasts 7 days. The honest trade-off: there are no refresh tokens and no server-side revocation, so logging out clears the token in that browser only.
+
+## v2.4: a front door, a "you're booked" moment, and a tidier My bookings
+
+- **Landing page.** Visitors now see what Sanchara is before anything asks them to log in. If you open a section such as `/flights` while logged out, you log in and come straight back to it. Once you're logged in, `/` shows the four category tiles.
+- **Booked pop-up.** A confirmed booking now shows "Yay! Your flight is booked" (or train, bus, or show) with the seats, total and reference, and offers **View ticket** and **My bookings**. A booking waiting on payment gets no pop-up until it's paid.
+- **Ticket by email.** The ticket also goes to your inbox, through the same Gmail sender as sign-up codes. It's free, and capped daily like the codes. Each booking is mailed at least once and never twice: a sender claims the booking with a 10-minute lease and stamps it sent, and the sweep retries any email that failed. A failed email never fails the booking.
+- **My bookings.** The page used to stack every full ticket on top of the next. Now it has **Upcoming** and **Past & cancelled** tabs with counts (filtered by the server, `when=`), and each booking is one compact row: date, name, seats, status and price. **View ticket** opens the full ticket with Pay now and Cancel. Long seat lists are shortened, but screen readers still get the full list. Sell, Admin and Log out moved into an account menu, so the header keeps just the five main links.
+
+| | |
+| --- | --- |
+| ![Booked pop-up](docs/screenshots/43-booked-popup.png) | ![My bookings](docs/screenshots/44-my-bookings.png) |
+| Yay, booked | My bookings: one row per booking |
+| ![Ticket opened](docs/screenshots/45-my-bookings-open.png) | ![Phone](docs/screenshots/47-my-bookings-mobile.png) |
+| View ticket opens the full ticket | On a phone |
+
+**Bug found in the live run.** The first booked flight in the live run sent no email, even though every email test passed. FastAPI runs background tasks *before* the request's database session commits. So the email task, which opens its own session, couldn't see the new booking yet and quietly did nothing. The unit tests share one rolled-back session, so they could never see the gap. A new test with real commits reproduced it (`[None] != ['confirmed']`). The fix is to commit before scheduling the email, and the next live booking was mailed.
 
 ## How it was built
 
