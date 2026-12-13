@@ -1,5 +1,32 @@
 # Test report
 
+## v2.3 (branch `v2`, after TB-74)
+
+Generated from real runs on 13 Dec 2026.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 363 | all passing | 97% of app code (2,321 statements, 79 missed) |
+| Frontend (Vitest + React Testing Library) | 93 in 19 files | all passing | |
+
+What v2.3 added:
+
+- sign-up with an emailed code (`tests/test_auth_signup.py`), including the parallel-guessing test
+- the email sender and its daily cap, including 20 parallel sends (`tests/email/`)
+- Google sign-in and linking rules (`tests/test_auth_google.py`)
+- the 7-day token
+- on the frontend: the verify-email page and the Google button
+
+A live check against a running API (console email) also passed:
+
+- register returns 202, and the code shows up in the API log
+- login before verifying returns 401
+- an immediate resend returns 429 with `retry_after` 59
+- the right code returns 200, after which login returns 200
+- `/api/auth/google` without a client id returns 503
+- the browser flow from Register to Check your email to home, with no console errors
+
+
 ## v2.2 (branch `v2`, after TB-65)
 
 Generated from real runs on 13 Dec 2026. CI runs the same suites on every pull request into `v2`.

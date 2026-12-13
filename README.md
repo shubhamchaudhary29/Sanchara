@@ -12,7 +12,7 @@ The one thing I cared about most: **a booking is never wrong.** Ticketing breaks
 
 | Who | Can |
 | --- | --- |
-| Visitor | Register and log in |
+| Visitor | Sign up with an email code or with Google, and log in (a login lasts 7 days) |
 | User | Browse movies, trains, buses and flights; search by name, route, travel date, venue and price; book and pay; see their bookings; cancel before departure (a paid booking is refunded in full) |
 | Vendor | A cinema, bus operator or travel desk that applied and was verified: list its own shows and trips, see its sales |
 | Admin | Everything a user can, plus create, edit and delete listings (with routes for trains, buses and flights), add seats, and verify, reject, suspend or reinstate vendors |
@@ -95,6 +95,25 @@ Out of the box `PAYMENTS_PROVIDER=none`, and bookings confirm at once as in v1. 
 
 Razorpay's test cards and UPI ids work in Checkout; no real money moves.
 
+### Sign-up emails and Google sign-in (optional)
+
+Sign-up sends a 6-digit code by email. Out of the box `EMAIL_PROVIDER=console`, which prints each email in the API's terminal, so you can copy the code from there. To send real emails through Gmail:
+
+1. Turn on 2-Step Verification for your Google account. Then create an app password at <https://myaccount.google.com/apppasswords>.
+2. In `backend/.env` set:
+   - `EMAIL_PROVIDER=smtp`
+   - `SMTP_USER=you@gmail.com`
+   - `SMTP_PASSWORD=<the 16-character app password>`
+   - optionally `EMAIL_FROM="Sanchara <you@gmail.com>"`
+
+   Gmail allows about 500 emails a day. The app stops at `EMAIL_DAILY_CAP` (400 by default), so nobody can use the quota up.
+
+For "Continue with Google":
+
+1. In Google Cloud Console, go to **APIs & Services → Credentials → Create credentials → OAuth client ID**.
+2. Choose **Web application** and add `http://localhost:5173` as an authorized JavaScript origin.
+3. Put the client id in `backend/.env` as `GOOGLE_CLIENT_ID`, and in `frontend/.env` as `VITE_GOOGLE_CLIENT_ID`. Without it, the button stays hidden.
+
 ### Importing listings (optional)
 
 ```bash
@@ -130,8 +149,8 @@ Without the demo data, create the first admin with `python -m app.seed_admin` (i
 ## Tests
 
 ```bash
-make test        # backend: 337 tests on real Postgres, 97% coverage
-make web-test    # frontend: lint, strict type check and build, 80 tests
+make test        # backend: 363 tests on real Postgres, 97% coverage
+make web-test    # frontend: lint, strict type check and build, 93 tests
 ```
 
 The full results, per-file test lists and coverage table are in the **[test report](docs/test-report.md)**. The concurrency tests (overselling, bulk buyers, parallel idempotent requests, parallel cancels, and in v2 two sweepers at once and a payment racing the sweeper) run real overlapping transactions with no rollback fixture.
@@ -144,12 +163,15 @@ CI runs on every pull request, and `main` is protected so nothing merges unless 
 
 ## API
 
-All endpoints except register, login and health need `Authorization: Bearer <token>`. Every error has the same shape: `{"error": {"code", "message", "details", "request_id"}}`.
+All endpoints except the sign-up and login ones and health need `Authorization: Bearer <token>`. Every error has the same shape: `{"error": {"code", "message", "details", "request_id"}}`.
 
 | Method and path | Who | What it does |
 | --- | --- | --- |
-| `POST /api/auth/register` | anyone | Create an account (always a normal user) |
-| `POST /api/auth/login` | anyone | Get a token |
+| `POST /api/auth/register` | anyone | Start a sign-up: emails a 6-digit code; no account exists yet (always 202) |
+| `POST /api/auth/verify-email` | anyone | Right code: create the account (always a normal user) and get a token |
+| `POST /api/auth/resend-code` | anyone | New code, at most one a minute and 5 a day per address |
+| `POST /api/auth/google` | anyone | Sign in or up with a Google ID token |
+| `POST /api/auth/login` | anyone | Get a token, valid for 7 days |
 | `GET /api/events` | user | Upcoming events, soonest first, with `can_book` |
 | `GET /api/events/search` | user | Filter by `q`, `venue`, `category`, `origin`, `destination`, `date`, `from`, `to`, `min_price`, `max_price` |
 | `POST /api/events` | admin | Create an event |
@@ -242,6 +264,24 @@ Every booking ends on a ticket for its category (movie ticket, train ticket with
 | A rejected vendor sees the reason and can apply again | On a phone the sections move to a bottom tab bar |
 
 The screenshots come from a real run: the API on a fresh Postgres, the demo seed plus shows and vendors created through the API, and Chrome driven by Playwright. That run turned up four bugs the unit tests couldn't see: the phone tab bar was stuck under the header (a `backdrop-filter` makes `position: fixed` relative to the header), the movie section's dark background stopped at the content column, white text on the light movie accent was hard to read, and overnight trains looked like they arrived before they left. All four were fixed in TB-65.
+
+## v2.3: real emails only, and a 7-day login
+
+Only people who control a real inbox can get an account. There are two ways in:
+
+- **Email and password.** Sign-up emails a 6-digit code, and **no account exists until the right code comes back.** Creating the user only after verification was the main catch of the design critique. If unverified accounts existed, someone could register your Gmail address with their own password and wait. When you later signed in with Google, their password would become live on your account.
+- **Continue with Google.** Google has already verified the email. An existing account with the same address is linked only when Google owns that address (Gmail or Google Workspace), and never when it's an admin account.
+
+![Check your email](docs/screenshots/40-verify-email.png)
+
+The details that keep codes safe:
+
+- **Guessing is capped.** 5 guesses per code, counted with one conditional `UPDATE`, so parallel requests can't sneak extra tries. A code expires after 10 minutes.
+- **Sending is capped.** At most 5 codes a day per address, at least a minute apart. Codes are stored as an HMAC and compared in constant time.
+- **No leaks.** Sign-up and resend never reveal whether an address has an account. If it does, its owner gets an "already have an account" email instead of a code.
+- **Gmail's quota is protected.** A shared daily cap is counted atomically, and the mail is sent only after the database commit.
+
+A login now lasts 7 days. The honest trade-off: there are no refresh tokens and no server-side revocation, so logging out clears the token in that browser only.
 
 ## How it was built
 
