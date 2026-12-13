@@ -2,6 +2,7 @@
 
 import logging
 import smtplib
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -40,6 +41,12 @@ class ConsoleSender:
     def send(self, message: EmailMessage) -> None:
         self.sent.append(message)
         log.info("Email to %s: %s\n%s", message.to, message.subject, message.text)
+        # Also straight to the terminal, so in dev you can read the code without log config.
+        print(
+            f"[email] to {message.to}: {message.subject}\n{message.text}",
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 class SmtpSender:

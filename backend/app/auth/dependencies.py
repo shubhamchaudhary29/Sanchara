@@ -8,9 +8,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.auth.models import User
 from app.auth.repository import UserRepository
+from app.core.config import get_settings
 from app.core.db import DbSession
 from app.core.errors import ForbiddenError, UnauthenticatedError
 from app.core.tokens import decode_access_token
+from app.email.quota import EmailQuotaRepository
+from app.email.sender import ConsoleSender, EmailSender, EmailSendFailed, Mailer, SmtpSender
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -43,3 +46,24 @@ def require_admin(user: CurrentUser) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def get_mailer(db: DbSession) -> Mailer:
+    """The configured sender (console in dev, Gmail SMTP for real), behind the daily cap."""
+    settings = get_settings()
+    if settings.email_provider == "smtp":
+        if not (settings.smtp_user and settings.smtp_password):
+            raise EmailSendFailed("Email isn't set up on this server (SMTP_USER/SMTP_PASSWORD).")
+        sender: EmailSender = SmtpSender(
+            host=settings.smtp_host,
+            port=settings.smtp_port,
+            user=settings.smtp_user,
+            password=settings.smtp_password,
+            sender=settings.email_from or f"Sanchara <{settings.smtp_user}>",
+        )
+    else:
+        sender = ConsoleSender()
+    return Mailer(sender, EmailQuotaRepository(db), cap=settings.email_daily_cap, commit=db.commit)
+
+
+MailerDep = Annotated[Mailer, Depends(get_mailer)]
