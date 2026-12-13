@@ -61,6 +61,11 @@ class EventService:
         events, total = self.events.list_upcoming(now=self.now(), limit=limit, offset=offset)
         return events, total, limit
 
+    def movies(self, *, q: str | None, limit: int, offset: int) -> tuple[list[dict], int, int]:
+        limit = min(limit, MAX_PAGE_SIZE)
+        items, total = self.events.movies(now=self.now(), q=q, limit=limit, offset=offset)
+        return items, total, limit
+
     def get(self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None) -> Event:
         event = self.events.get_active(event_id, vendor_id=vendor_id)
         if event is None:

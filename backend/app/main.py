@@ -5,6 +5,7 @@ from app.auth.router import router as auth_router
 from app.bookings.router import router as bookings_router
 from app.core.config import get_settings
 from app.core.handlers import register_error_handling
+from app.events.router import movies_router
 from app.events.router import router as events_router
 from app.health.router import router as health_router
 from app.payments.router import router as payments_router
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(events_router)
+    app.include_router(movies_router)
     app.include_router(bookings_router)
     app.include_router(payments_router)
     app.include_router(vendors_router)

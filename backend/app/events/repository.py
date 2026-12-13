@@ -78,6 +78,28 @@ class EventRepository:
     def list_upcoming(self, *, now: datetime, limit: int, offset: int) -> tuple[list[Event], int]:
         return self._page(self._upcoming(now), limit=limit, offset=offset)
 
+    def movies(
+        self, *, now: datetime, q: str | None, limit: int, offset: int
+    ) -> tuple[list[dict], int]:
+        """Upcoming shows grouped by title (any case): one row per film, soonest film first."""
+        shows = self._upcoming(now).where(Event.category == "movie")
+        if q:
+            shows = shows.where(_contains(Event.name, q))
+        shows = shows.subquery()
+        key = func.lower(shows.c.name)
+        grouped = select(
+            func.min(shows.c.name).label("title"),
+            func.min(shows.c.starts_at).label("next_show"),
+            func.min(shows.c.ticket_price).label("from_price"),
+            func.count().label("shows"),
+            func.count(func.distinct(shows.c.venue)).label("cinemas"),
+        ).group_by(key)
+        total = self.session.scalar(select(func.count()).select_from(grouped.subquery())) or 0
+        rows = self.session.execute(
+            grouped.order_by(func.min(shows.c.starts_at), key).limit(limit).offset(offset)
+        )
+        return [dict(r._mapping) for r in rows], total
+
     def get_active(
         self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None
     ) -> Event | None:
@@ -123,6 +145,8 @@ class EventRepository:
                 query = query.where(_contains(column, value))
         if filters.category:
             query = query.where(Event.category == filters.category)
+        if filters.movie:
+            query = query.where(func.lower(Event.name) == filters.movie.strip().lower())
         if filters.on_date:
             day = datetime.combine(filters.on_date, datetime.min.time(), tzinfo=IST)
             query = query.where(Event.starts_at >= day, Event.starts_at < day + timedelta(days=1))
