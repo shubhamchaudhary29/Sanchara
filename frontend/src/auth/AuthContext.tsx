@@ -8,6 +8,8 @@ type AuthState = {
   isLoggedIn: boolean
   isAdmin: boolean
   login: (email: string, password: string) => Promise<void>
+  /** Store a token the server just issued (after verifying an email or signing in with Google). */
+  signIn: (token: string) => void
   logout: () => void
 }
 
@@ -30,6 +32,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(access_token)
   }, [])
 
+  const signIn = useCallback((access: string) => {
+    saveToken(access)
+    setToken(access)
+  }, [])
+
   // Any 401 from the API (expired or revoked session) logs the user out.
   useEffect(() => {
     window.addEventListener(UNAUTHORIZED_EVENT, logout)
@@ -43,9 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoggedIn: claims !== null,
       isAdmin: claims?.role === 'admin',
       login,
+      signIn,
       logout,
     }
-  }, [token, login, logout])
+  }, [token, login, signIn, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
