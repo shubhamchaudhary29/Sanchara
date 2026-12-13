@@ -9,7 +9,8 @@ export function bookTickets(eventId: string, tickets: number, idempotencyKey: st
   })
 }
 
-export const fetchMyBookings = () => api.request<Page<MyBooking>>('/api/bookings/me?limit=50')
+// Quiet: My Bookings shows its own error with a Retry button.
+export const fetchMyBookings = () => api.request<Page<MyBooking>>('/api/bookings/me?limit=50', { quiet: true })
 
 export type CheckoutResult = {
   razorpay_payment_id: string

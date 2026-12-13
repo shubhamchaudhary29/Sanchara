@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import ErrorDialog from './ErrorDialog'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-full px-4 py-2 text-sm font-semibold transition ${
@@ -42,6 +43,7 @@ export default function Layout() {
       </header>
       <main className="mx-auto max-w-6xl px-5 py-8">
         <Outlet />
+        <ErrorDialog />
       </main>
       <footer className="mx-auto max-w-6xl px-5 pb-10 text-xs text-ink-soft">
         Movie titles from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
