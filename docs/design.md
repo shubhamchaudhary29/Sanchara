@@ -504,3 +504,13 @@ The client IP is the socket peer (`request.client.host`). Behind a proxy, it sho
 - **Google keys:** the Google verifier reuses one cached HTTP session to fetch Google's keys.
 - **Seat race test:** a test fires two parallel requests for the same seat labels and expects exactly one 201 and one 409 `SEAT_TAKEN`.
 
+**Changes after an independent check of the v2.5 fixes (TB-94)**
+
+- **Login limits:** failed logins are counted per **email and IP** (10 per 15 minutes), with an email-only ceiling of 100 per 15 minutes. Before, ten wrong guesses from anywhere could lock the real owner out.
+- **Gmail aliases:** login and Google sign-in look an account up by its canonical address, like sign-up does. Before, Google sign-in for `asha@gmail.com` failed with a 409 against an existing `a.sha@gmail.com`.
+- **Register timing:** register always runs bcrypt, including for an address that already has an account, so its timing doesn't reveal that the account exists.
+- **Pending sign-ups:** while a sign-up's code is still live, registering again changes nothing and sends nothing. Only after the code lapses can a new sign-up replace it. Someone else can no longer cancel your sign-up or use up your daily sends.
+- **Replays:** a booking request rechecks its Idempotency-Key after taking the per-user lock, so a parallel replay returns the original booking instead of tripping the hold limits.
+- **`EXPOSE_DOCS`:** defaults to off. `.env.example` turns it on for local work.
+- **`seed_admin`:** refuses an admin password over 72 bytes with a clear message.
+

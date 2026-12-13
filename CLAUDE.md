@@ -48,7 +48,7 @@ Every ticket has a plan key (TB-n) and a Jira key (KAN-m), where m = n + 10.
 | TB-50 … TB-66 | KAN-60 … KAN-76 | v2.2: category-first redesign, seats, error pop-ups, vendor pages, review fixes |
 | TB-67 … TB-74 | KAN-77 … KAN-84 | v2.3: real emails, sign-up codes, Google sign-in, 7-day sessions |
 | TB-75 … TB-81 | KAN-85 … KAN-91 | v2.4: booked pop-up and email, tidier My bookings, landing page |
-| TB-82 … TB-93 | KAN-92 … KAN-103 | v2.5: security hardening from the full-repository review |
+| TB-82 … TB-94 | KAN-92 … KAN-104 | v2.5: security hardening from the full-repository review, and fixes from its independent check |
 
 ## How to work a ticket
 

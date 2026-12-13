@@ -37,7 +37,7 @@ class AuthService:
 
     def login(self, *, email: str, password: str) -> str:
         """Return an access token, or raise the same error for any bad email/password pair."""
-        user = self.users.get_by_email(email)
+        user = self.users.get_by_canonical(email)  # any spelling of the same Gmail inbox
         # No user, or a Google-only user: still run bcrypt so every failure takes the same time.
         stored = user.password_hash if user and user.password_hash else _DUMMY_HASH
         password_ok = verify_password(password, stored)
@@ -90,6 +90,13 @@ class SignupService:
 
     def register(self, *, name: str, email: str, password: str) -> None:
         email = email.strip().lower()
+        # Always pay for bcrypt, so the response time is the same whatever the outcome.
+        password_hash = hash_password(password)
+        if self.pending.is_live(email, self.now()):
+            # A sign-up for this address is already waiting on its code. Changing nothing and
+            # sending nothing means nobody else can cancel it or use up its daily sends; the
+            # real owner can use "Resend code".
+            return
         now = self._claim_send(canonical_email(email))  # aliases share one limit
         if self.users.get_by_canonical(email) is not None:
             # Say nothing different to the caller; tell the real owner instead.
@@ -100,7 +107,7 @@ class SignupService:
         self.pending.save(
             email=email,
             name=name.strip(),
-            password_hash=hash_password(password),
+            password_hash=password_hash,
             code_hash=hash_code(self.secret, email, code),
             expires_at=now + CODE_LIFETIME,
         )
@@ -204,7 +211,7 @@ class GoogleSignInService:
 
         user = self.users.get_by_google_sub(identity.sub)
         if user is None:
-            user = self.users.get_by_email(email)
+            user = self.users.get_by_canonical(email)
             if user is not None:
                 if not _may_link(user, email, identity):
                     raise GoogleLinkNotAllowedError(

@@ -1031,3 +1031,18 @@ Re-planned on 13 Dec after the owner's feedback; TB-50 to TB-55 were re-scoped b
 
 - [ ] README explains the hardening and what is still out of scope
 - [ ] Test numbers match a real run
+
+## TB-94 · KAN-104 · Fixes from the independent check of v2.5
+
+- Branch: `fix/TB-94-independent-check-fixes`
+- PR base: `v2`
+- Category: Backend · Priority: Must · v2.5
+
+- [ ] Test: 10 wrong logins from one IP can't lock the account for everyone else (failures keyed on email+IP; a high email-only ceiling)
+- [ ] Test: Google sign-in and login find an account by its canonical Gmail address
+- [ ] Test: register for an existing account still runs bcrypt
+- [ ] Test: while a pending sign-up is live, registering again doesn't overwrite it or send another email
+- [ ] Test: a parallel replay of the same Idempotency-Key returns the original booking even at the hold cap
+- [ ] Test: EXPOSE_DOCS defaults to off
+- [ ] Test: seed_admin refuses an ADMIN_PASSWORD over 72 bytes cleanly
+

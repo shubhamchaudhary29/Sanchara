@@ -17,6 +17,8 @@ EXAMPLE_PASSWORDS = {"change-me-admin"}
 
 def check_admin_password(password: str) -> None:
     """Refuse an admin password that's short or copied from .env.example."""
+    if len(password.encode()) > 72:
+        raise SystemExit("ADMIN_PASSWORD must be at most 72 bytes (bcrypt's limit).")
     if len(password) < MIN_ADMIN_PASSWORD or password in EXAMPLE_PASSWORDS:
         raise SystemExit(
             f"ADMIN_PASSWORD must be at least {MIN_ADMIN_PASSWORD} characters and not the "

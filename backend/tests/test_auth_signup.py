@@ -286,11 +286,13 @@ def test_at_most_five_codes_a_day(api: TestClient, db_session: Session) -> None:
     assert response.json()["error"]["details"]["retry_after"] > 60  # wait for tomorrow
 
 
-def test_registering_again_replaces_the_password(
+def test_registering_again_after_the_code_lapsed_replaces_the_password(
     api: TestClient, db_session: Session, outbox: ConsoleSender
 ) -> None:
     api.post("/api/auth/register", json={**ASHA, "password": "first-pass"})
     age_last_send(db_session)
+    # Only once the first code has lapsed may a new sign-up replace it (TB-94).
+    db_session.execute(text("UPDATE pending_signups SET code_expires_at = now() - interval '1 s'"))
     api.post("/api/auth/register", json={**ASHA, "password": "second-pass"})
 
     api.post(
@@ -344,16 +346,19 @@ def test_someone_who_re_registers_your_address_cannot_set_your_password(
     api.post("/api/auth/register", json=ASHA)
     age_last_send(db_session)
     api.post("/api/auth/register", json={**ASHA, "password": "attacker-pass"})
-    newest = code_in(outbox.sent[-1])
 
+    # Since TB-94 the attacker's re-register changes nothing: Asha's code and password work.
     asha = api.post(
         "/api/auth/verify-email",
-        json={"email": ASHA["email"], "code": newest, "password": ASHA["password"]},
+        json={
+            "email": ASHA["email"],
+            "code": code_in(outbox.sent[0]),
+            "password": ASHA["password"],
+        },
     )
 
-    assert asha.status_code == 400
-    assert asha.json()["error"]["code"] == "INVALID_CODE"
-    assert users_named(db_session, "asha@example.com") == 0
+    assert asha.status_code == 200
+    assert len(outbox.sent) == 1  # and no extra email was sent
     attacker = api.post(
         "/api/auth/login", json={"email": ASHA["email"], "password": "attacker-pass"}
     )

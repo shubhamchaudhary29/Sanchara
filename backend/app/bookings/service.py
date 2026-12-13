@@ -54,6 +54,10 @@ class BookingService:
         listings, and every booking when hold_until is None, are confirmed at once.
         """
         if idempotency_key:
+            # One request at a time per user, then look for the key: a parallel replay waits
+            # for the first request to commit and gets its booking, instead of tripping the
+            # hold limits.
+            self.bookings.lock_user(user_id)
             existing = self.bookings.get_by_key(user_id, idempotency_key)
             if existing is not None:
                 if not _same_request(existing, event_id, tickets, seats):
