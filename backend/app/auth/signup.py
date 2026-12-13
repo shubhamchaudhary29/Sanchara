@@ -30,6 +30,7 @@ class PendingSignupStore(Protocol):
     def new_code(self, email: str, *, code_hash: str, expires_at: datetime) -> bool: ...
     def spend_attempt(self, email: str, now: datetime) -> Attempt | None: ...
     def exists(self, email: str) -> bool: ...
+    def is_live(self, email: str, now: datetime) -> bool: ...
     def remove(self, email: str) -> None: ...
 
 
@@ -77,6 +78,11 @@ class PendingSignupRepository:
 
     def exists(self, email: str) -> bool:
         return self.session.get(PendingSignup, email) is not None
+
+    def is_live(self, email: str, now: datetime) -> bool:
+        """A sign-up whose code can still be used (not expired, guesses left)."""
+        row = self.session.get(PendingSignup, email)
+        return row is not None and row.code_expires_at > now and row.attempts < MAX_GUESSES
 
     def remove(self, email: str) -> None:
         self.session.execute(delete(PendingSignup).where(PendingSignup.email == email))

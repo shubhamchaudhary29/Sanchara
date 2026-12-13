@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser, GoogleVerifierDep, MailerDep
-from app.auth.repository import UserRepository
+from app.auth.repository import UserRepository, canonical_email
 from app.auth.schemas import (
     CheckInboxOut,
     GoogleSignInRequest,
@@ -25,7 +25,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 WINDOW = timedelta(minutes=15)
-LOGIN_FAILURES_PER_EMAIL = 10
+LOGIN_FAILURES_PER_EMAIL = 10  # per email and IP
+LOGIN_FAILURES_PER_EMAIL_ANY_IP = 100
 ATTEMPTS_PER_IP = 30
 SIGNUP_EMAILS_PER_IP = 10  # register + resend, per hour
 
@@ -88,12 +89,19 @@ def resend_code(
 @router.post("/login", response_model=TokenOut)
 def login(body: LoginRequest, request: Request, db: DbSession) -> TokenOut:
     now = datetime.now(UTC)
-    email_key = f"login:email:{body.email.strip().lower()}"
-    enforce(db, f"login:ip:{client_ip(request)}", limit=ATTEMPTS_PER_IP, window=WINDOW, now=now)
-    # Counted up front so parallel guesses can't slip past; a success takes its hit back.
-    enforce(db, email_key, limit=LOGIN_FAILURES_PER_EMAIL, window=WINDOW, now=now)
+    ip = client_ip(request)
+    who = canonical_email(body.email)
+    enforce(db, f"login:ip:{ip}", limit=ATTEMPTS_PER_IP, window=WINDOW, now=now)
+    # Failures count per email *and* IP, so one attacker can't lock the owner out; a much
+    # higher email-only ceiling still stops a guessing spree spread over many IPs. Both are
+    # counted up front (parallel guesses can't slip past) and a success takes its hits back.
+    pair_key, email_key = f"login:email-ip:{who}:{ip}", f"login:email:{who}"
+    enforce(db, pair_key, limit=LOGIN_FAILURES_PER_EMAIL, window=WINDOW, now=now)
+    enforce(db, email_key, limit=LOGIN_FAILURES_PER_EMAIL_ANY_IP, window=WINDOW, now=now)
     token = AuthService(UserRepository(db)).login(email=body.email, password=body.password)
-    RateLimitRepository(db).undo(email_key, window=WINDOW, now=now)
+    limits = RateLimitRepository(db)
+    limits.undo(pair_key, window=WINDOW, now=now)
+    limits.undo(email_key, window=WINDOW, now=now)
     return TokenOut(access_token=token)
 
 
