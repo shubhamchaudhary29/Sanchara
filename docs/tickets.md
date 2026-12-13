@@ -573,63 +573,167 @@ Six gaps found by an independent review of the payments code (see the PR).
 - [ ] Test: the sales response has no buyer names or emails
 - [ ] Test: a vendor listing shows the business name; platform and imported listings show null
 
-## TB-50 · KAN-60 · Frontend: Sell on Sanchara page
+# v2.2: category-first redesign
 
-- Branch: `feat/TB-50-sell-on-sanchara-page`
+Re-planned on 13 Dec after the owner's feedback; TB-50 to TB-55 were re-scoped before any work started on them.
+
+## TB-50 · KAN-60 · Redesign: category-first flows, seats and error pop-ups (design and tickets)
+
+- Branch: `docs/TB-50-redesign-design-and-tickets`
 - PR base: `v2`
-- Category: Frontend · Priority: Must · v2.1
+- Category: Docs · Priority: Must · v2.2
+
+- [ ] design.md has seats, the movie grouping, error pop-ups and the per-category flows
+- [ ] seat maps and seat labels move out of the out-of-scope list
+- [ ] tickets.md lists TB-50 to TB-65
+
+## TB-51 · KAN-61 · Seat capacity and seat labels, assigned by the server
+
+- Branch: `feat/TB-51-seat-capacity-and-labels`
+- PR base: `v2`
+- Category: Database · Priority: Must · v2.2
+
+- [ ] Test: the migration backfills capacity as seats left plus live tickets, and labels for live bookings
+- [ ] Test: the same seat can't be held twice; seats left can't exceed capacity
+- [ ] Test: a booking by count gets the lowest free seats in the category's layout
+- [ ] Test: add seats raises capacity too
+
+## TB-52 · KAN-62 · Book chosen seats
+
+- Branch: `feat/TB-52-book-chosen-seats`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2.2
+
+- [ ] Test: booking C5 and C6 confirms them and takes two seats
+- [ ] Test: a taken seat gives 409 SEAT_TAKEN with the taken labels and changes nothing
+- [ ] Test: a seat outside the layout or listed twice gives 422
+- [ ] Test: an idempotent repeat with the same seats returns the same booking
+
+## TB-53 · KAN-63 · Release seats on cancel and expiry, exactly once
+
+- Branch: `feat/TB-53-release-seats-exactly-once`
+- PR base: `v2`
+- Category: Booking · Priority: Must · v2.2
+
+- [ ] Test: two users racing for one seat: exactly one wins
+- [ ] Test: after a cancel the seat can be booked again; a second cancel releases nothing
+- [ ] Test: the sweeper frees held seats; two sweepers don't free them twice
+
+## TB-54 · KAN-64 · Seat layout endpoint
+
+- Branch: `feat/TB-54-seat-layout-endpoint`
+- PR base: `v2`
+- Category: Events · Priority: Must · v2.2
+
+- [ ] Test: returns rows, columns, labels and which seats are taken (holds count as taken)
+- [ ] Test: 404 for deleted listings and suspended vendors
+- [ ] Test: no buyer data in the response
+
+## TB-55 · KAN-65 · Movies grouped by title, and an exact movie filter
+
+- Branch: `feat/TB-55-movies-grouped-by-title`
+- PR base: `v2`
+- Category: Events · Priority: Must · v2.2
+
+- [ ] Test: /api/movies groups shows by title with next show and lowest price; pagination counts movies
+- [ ] Test: started, deleted and suspended shows are left out
+- [ ] Test: movie= matches the exact title (not Dune: Part Two for Dune), with date
+
+## TB-56 · KAN-66 · Clear error pop-ups and 403/404 pages
+
+- Branch: `feat/TB-56-error-popups-and-pages`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.2
+
+- [ ] Test: a 403 or 500 from the API opens a dialog with the big status code
+- [ ] Test: 409, 422 and inline-handled errors don't pop up
+- [ ] Test: a non-admin on /admin sees the 403 page; an unknown URL sees 404
+
+## TB-57 · KAN-67 · App shell: category navigation, home tiles and themes
+
+- Branch: `feat/TB-57-app-shell-and-themes`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.2
+
+- [ ] Test: header has Movies, Trains, Buses, Flights and My bookings with aria-current
+- [ ] Test: home shows four big tiles and nothing else
+- [ ] Test: each section sets its own theme
+
+## TB-58 · KAN-68 · Movies: now showing, movie page, date strip and showtimes
+
+- Branch: `feat/TB-58-movies-pages`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.2
+
+- [ ] Test: the grid shows one card per movie
+- [ ] Test: the date strip filters the cinemas and showtimes
+- [ ] Test: sold-out and filling-fast showtimes say so in words
+
+## TB-59 · KAN-69 · Seat map, review and pay
+
+- Branch: `feat/TB-59-seat-map-review-pay`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.2
+
+- [ ] Test: pick how many seats, then select that many on the map
+- [ ] Test: taken seats can't be selected; a 409 marks them and refreshes
+- [ ] Test: review shows seats, total and the hold time, then pays
+
+## TB-60 · KAN-70 · Trains, buses and flights: search and journey results
+
+- Branch: `feat/TB-60-journey-search-and-results`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.2
+
+- [ ] Test: From, To and date run the search; swap swaps
+- [ ] Test: rows show departure, duration and arrival
+- [ ] Test: the old events page's behaviours are ported and it is removed
+
+## TB-61 · KAN-71 · Your ticket: confirmation page and bookings as tickets
+
+- Branch: `feat/TB-61-tickets`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.2
+
+- [ ] Test: after booking you land on the ticket with its seats
+- [ ] Test: My bookings shows each booking as a ticket of its category
+- [ ] Test: cancel and pay now still work
+
+## TB-62 · KAN-72 · Frontend: Sell on Sanchara page
+
+- Branch: `feat/TB-62-sell-on-sanchara-page`
+- PR base: `v2`
+- Category: Frontend · Priority: Must · v2.2
 
 - [ ] Test: the application form is submitted
 - [ ] Test: pending, verified and rejected-with-reason states render
 - [ ] Test: admins don't see the link
 
-## TB-51 · KAN-61 · Frontend: vendor dashboard
+## TB-63 · KAN-73 · Frontend: vendor dashboard
 
-- Branch: `feat/TB-51-vendor-dashboard`
+- Branch: `feat/TB-63-vendor-dashboard`
 - PR base: `v2`
-- Category: Frontend · Priority: Must · v2.1
+- Category: Frontend · Priority: Must · v2.2
 
 - [ ] Test: category options are limited to the approved ones
 - [ ] Test: creating a listing calls the vendor endpoint
 - [ ] Test: sales totals render
 
-## TB-52 · KAN-62 · Frontend: admin vendors tab
+## TB-64 · KAN-74 · Frontend: admin vendors tab
 
-- Branch: `feat/TB-52-admin-vendors-tab`
+- Branch: `feat/TB-64-admin-vendors-tab`
 - PR base: `v2`
-- Category: Frontend · Priority: Must · v2.1
+- Category: Frontend · Priority: Must · v2.2
 
 - [ ] Test: the pending queue verifies a vendor
 - [ ] Test: reject asks for a reason
 - [ ] Test: suspend and reinstate appear by status
 
-## TB-53 · KAN-63 · Frontend: accessible category tabs with icons
+## TB-65 · KAN-75 · README and screenshots for the redesign and vendors
 
-- Branch: `feat/TB-53-category-tabs-with-icons`
+- Branch: `docs/TB-65-redesign-readme`
 - PR base: `v2`
-- Category: Frontend · Priority: Must · v2.1
+- Category: Docs · Priority: Must · v2.2
 
-- [ ] Test: five tabs named All, Movies, Trains, Buses, Flights
-- [ ] Test: the selected tab has aria-selected and tabIndex 0, the others -1
-- [ ] Test: arrow keys move focus without changing the URL; Enter selects
-- [ ] Test: each tab controls a labelled tabpanel
-
-## TB-54 · KAN-64 · Frontend: category hero and entrance motion
-
-- Branch: `feat/TB-54-category-hero-and-motion`
-- PR base: `v2`
-- Category: Frontend · Priority: Must · v2.1
-
-- [ ] Test: the heading matches each category
-- [ ] Test: the heading shows while listings load
-- [ ] Test: illustrations are hidden from assistive tech
-- [ ] Test: typing in search doesn't remount the cards; switching category does
-
-## TB-55 · KAN-65 · README and screenshots for vendors and category visuals
-
-- Branch: `docs/TB-55-vendors-readme`
-- PR base: `v2`
-- Category: Docs · Priority: Must · v2.1
-
-- [ ] README covers vendors and visuals with screenshots
+- [ ] README covers the per-category flows, seats, error pop-ups and vendors with screenshots
 - [ ] Test report numbers match a real run
