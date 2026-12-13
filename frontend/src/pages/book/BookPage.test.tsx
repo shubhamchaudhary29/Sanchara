@@ -221,3 +221,41 @@ describe('ported from the old booking dialog', () => {
     expect(within(review).getByText('A1')).toBeInTheDocument()
   })
 })
+
+describe('review fixes (TB-66)', () => {
+  it('waits for the seat layout before asking how many', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      String(input).endsWith('/seats')
+        ? new Promise<Response>(() => {}) // the layout never arrives
+        : Promise.resolve(new Response(JSON.stringify(page([show])), { status: 200 })),
+    ))
+    renderApp('/movies/Interstellar/book/show-1')
+
+    const howMany = await screen.findByRole('group', { name: /how many seats/i })
+    for (const button of within(howMany).getAllByRole('button')) expect(button).toBeDisabled()
+  })
+
+  it('says sold out instead of opening the booking flow', async () => {
+    serve([seatMap()], (url) =>
+      url.includes('/api/events/search')
+        ? { status: 200, body: page([{ ...show, seats_available: 0, can_book: false }]) }
+        : undefined,
+    )
+    renderApp('/movies/Interstellar/book/show-1')
+
+    expect(await screen.findByRole('heading', { name: /sold out/i })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /how many seats/i })).not.toBeInTheDocument()
+  })
+
+  it('marks the chosen count in words and moves focus to each step', async () => {
+    serve([seatMap()])
+    const user = await chooseHowMany(2)
+
+    expect(document.activeElement).toHaveTextContent(/pick 2 seats/i)
+
+    await user.click(screen.getByRole('button', { name: /2 seats · change/i }))
+    const howMany = screen.getByRole('group', { name: /how many seats/i })
+    expect(within(howMany).getByRole('button', { name: '2' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(howMany).getByRole('button', { name: '1' })).toHaveAttribute('aria-pressed', 'false')
+  })
+})

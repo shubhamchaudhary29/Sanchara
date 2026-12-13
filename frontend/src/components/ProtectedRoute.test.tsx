@@ -1,7 +1,9 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Route } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { fakeToken, logInAs, renderAt } from '../test/utils'
+import LoginPage from '../pages/LoginPage'
+import { fakeToken, logInAs, mockFetch, renderAt } from '../test/utils'
 import { AdminRoute, ProtectedRoute } from './ProtectedRoute'
 
 const routes = (
@@ -53,5 +55,23 @@ describe('route guards', () => {
     renderAt('/admin', routes)
 
     expect(screen.getByText('Admin panel')).toBeInTheDocument()
+  })
+
+  it('brings admins back to the admin panel after logging in', async () => {
+    mockFetch({ status: 200, body: { access_token: fakeToken({ sub: 'a1', role: 'admin' }) } })
+    const user = userEvent.setup()
+    renderAt('/admin', <>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/" element={<p>Home</p>} />
+      <Route element={<AdminRoute />}>
+        <Route path="/admin" element={<p>Admin panel</p>} />
+      </Route>
+    </>)
+
+    await user.type(screen.getByLabelText(/email/i), 'admin@sanchara.dev')
+    await user.type(screen.getByLabelText(/password/i), 'admin12345')
+    await user.click(screen.getByRole('button', { name: /log in/i }))
+
+    expect(await screen.findByText('Admin panel')).toBeInTheDocument()
   })
 })

@@ -98,4 +98,18 @@ describe('ErrorDialog', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
+
+  it('makes the page behind it inert while open, and gives it back on close', async () => {
+    setup()
+    mockFetch(fail(500, 'INTERNAL', 'Boom'))
+
+    await call()
+
+    await screen.findByRole('alertdialog')
+    expect(screen.getByText('A page').closest('[inert]')).not.toBeNull()
+    expect(screen.getByRole('alertdialog').closest('[inert]')).toBeNull()
+
+    await userEvent.setup().keyboard('{Escape}')
+    expect(screen.getByText('A page').closest('[inert]')).toBeNull()
+  })
 })
