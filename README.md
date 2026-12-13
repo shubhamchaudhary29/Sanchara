@@ -149,8 +149,8 @@ Without the demo data, create the first admin with `python -m app.seed_admin` (i
 ## Tests
 
 ```bash
-make test        # backend: 375 tests on real Postgres, 96% coverage
-make web-test    # frontend: lint, strict type check and build, 106 tests
+make test        # backend: 428 tests on real Postgres, 97% coverage
+make web-test    # frontend: lint, strict type check and build, 109 tests
 ```
 
 The full results, per-file test lists and coverage table are in the **[test report](docs/test-report.md)**. The concurrency tests (overselling, bulk buyers, parallel idempotent requests, parallel cancels, and in v2 two sweepers at once and a payment racing the sweeper) run real overlapping transactions with no rollback fixture.
@@ -298,6 +298,27 @@ A login now lasts 7 days. The honest trade-off: there are no refresh tokens and 
 | View ticket opens the full ticket | On a phone |
 
 **Bug found in the live run.** The first booked flight in the live run sent no email, even though every email test passed. FastAPI runs background tasks *before* the request's database session commits. So the email task, which opens its own session, couldn't see the new booking yet and quietly did nothing. The unit tests share one rolled-back session, so they could never see the gap. A new test with real commits reproduced it (`[None] != ['confirmed']`). The fix is to commit before scheduling the email, and the next live booking was mailed.
+
+## v2.5: a security pass over the whole repository
+
+I asked for a review of the whole repository that looked for security and architecture faults, then fixed every finding test-first (TB-82 to TB-92). The ones that mattered most:
+
+- **Sign-up hijack.** An attacker could re-register your address with their own password while you were verifying, and your code would then create the account with *their* password. Now verifying needs the password as well as the code.
+- **No limit on login attempts.** Login now allows 10 failures per email and 30 attempts per IP per 15 minutes, and verify-email and Google sign-in are limited per IP. Hits are counted atomically *before* the password is checked, so parallel guesses can't slip past.
+- **One listing could stop every ticket email.** A line break in a listing name made the email subject raise an error that blocked the retry loop. Listing text now refuses control characters, the subject is forced onto one line, and one failing email can't stop the rest.
+- **Sign-up spam could switch sign-up off for the day.** Sign-up is now limited per IP, and sign-up codes may use only part of the daily email cap, so ticket emails always go out.
+- **Long passwords crashed sign-up.** Anything over 72 bytes (bcrypt's limit) is now a clear 422 instead of a 500.
+- **Weak secrets were accepted.** The API refuses a short or example `JWT_SECRET`, sign-up codes use their own derived key, and `seed_admin` refuses a weak admin password.
+- **A 7-day token couldn't be cancelled.** **Log out everywhere** (account menu) now ends every session on every device. API responses carry `nosniff`, `DENY` and `no-referrer` headers, auth responses aren't cached, and `/docs` can be switched off with `EXPOSE_DOCS=false`.
+- **Seat hoarding.** One person can hold at most 3 unpaid bookings across all shows, and Gmail dots, `+tags` and googlemail.com count as one inbox, so one person can't open several accounts with aliases.
+- **Smaller fixes:**
+  - An Idempotency-Key reused for a different booking is refused.
+  - `X-Request-ID` is checked before being echoed.
+  - Someone else's booking is a 404, the same as a missing one.
+  - Google's keys are fetched over one reused session.
+  - A test now fires two parallel bookings for the same seats and checks that exactly one wins.
+
+**What's checked and what isn't.** Every fix has tests, and a live check against a running API confirmed the main ones: the security headers, a 422 for a long password and for a listing name with a line break, a 401 for an old token after "log out everywhere", 429 on the 11th failed login, and `/docs` served only when exposed. Still not done: a Content-Security-Policy, which belongs on whatever serves the built frontend in production; trusting a proxy's client-IP header, needed before running behind one; and CAPTCHA for public sign-up.
 
 ## How it was built
 
