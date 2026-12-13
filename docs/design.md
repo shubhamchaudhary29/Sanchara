@@ -12,9 +12,9 @@ ticket or a refund. The database enforces each guarantee, and a test proves each
 v1 (the Incubyte submission, tag `v1-submission` on `main`) covered events and bookings. v2 (branch `v2`)
 adds four categories with routes, listings imported from outside sources, and Razorpay payments.
 
-Out of scope: seat maps, seat classes (SL/3A, economy/business), multi-segment trips, waitlists, emails,
-refresh tokens, caching layers, load testing, deployment, payment webhooks (reconciliation replaces them),
-partial refunds.
+Out of scope: seat classes (SL/3A, economy/business), berth types, coaches, per-venue seat layouts,
+passenger details, multi-segment trips, waitlists, emails, refresh tokens, caching layers, load testing,
+deployment, payment webhooks (reconciliation replaces them), partial refunds.
 
 ## Stack
 
@@ -248,28 +248,74 @@ request, never carried in the token, so a suspension takes effect at once.
 | GET /api/admin/vendors?status= | admin | 200 vendors | 403 |
 | POST /api/admin/vendors/{id}/verify, /reject, /suspend, /reinstate | admin | 200 vendor | 403, 404, 409 INVALID_VENDOR_TRANSITION, 422 (reason) |
 
-## v2.1: category visuals
+## v2.2: seats
 
-Switching category should feel like a travel site's search widget, built from CSS and inline SVG only
-(no new libraries, no brand assets, original illustrations).
+Every listing has a seat layout made from its category's column scheme; there are no per-venue layouts.
 
-- **Tabs:** a five-column tab bar (All, Movies, Trains, Buses, Flights), icon above the label, a sliding
-  indicator (`translateX`, 250 ms, `cubic-bezier(0.2,0,0,1)`). Proper tablist: roving tabindex, arrow keys,
-  Home/End move focus, Enter/Space selects (manual activation, because selecting refetches), `aria-controls`
-  to a labelled tabpanel, visible focus ring, 44 px targets. Icons are `aria-hidden`.
-- **Hero band** per category, fixed height (no layout shift), rendered while listings load, paper text on:
+| Category | Columns | Labels | Who picks |
+| --- | --- | --- | --- |
+| movie | 12 (aisle after 6) | rows A, B, C… then seat number: `C5` | the customer, on a seat map |
+| bus | 2 + 1 | seat numbers `1`, `2`, `3`… in rows of three | the customer, on a seat map |
+| train | 8 per bay | berth numbers `1`…`8`, then `9`… | the server (lowest free) |
+| flight | A–F (aisle after C) | row then letter: `14A` | the server (lowest free) |
 
-  | Tab | Background | Headline | Subline |
-  | --- | --- | --- | --- |
-  | All | ink | Where to next? | Movies, trains, buses and flights. Book in a few taps. |
-  | Movies | rose | Catch a show tonight | Pick a showtime, then your seats. |
-  | Trains | saffron-dark | Trains across India | Compare departures and book your seat. |
-  | Buses | mint | Buses, city to city | Choose a route and a travel date. |
-  | Flights | indigo | Fly between cities | Compare fares and departure times. |
+Rows = ceil(capacity ÷ columns); a label is valid only inside that grid and below capacity.
 
-  Every pairing passes WCAG AA (saffron itself is too light for text, so trains use saffron-dark).
-  Text enters with opacity and a 6 px rise (220 ms); the illustration slides 12 px (280 ms); the
-  background colour transitions (200 ms).
-- **Cards** enter with opacity and an 8 px rise, 40 ms stagger, first six only, and only when the category
-  changes, never on every search keystroke.
-- All movement uses Tailwind's `motion-safe:` variants, so reduced-motion users get instant swaps.
+**Data.** `events.seat_capacity` (backfilled as seats left + live tickets; `CHECK (seats_available <=
+seat_capacity)`; add-seats raises both in one UPDATE). `booking_seats (event_id, seat_label, booking_id)`
+with primary key `(event_id, seat_label)`: a row exists only while its booking is live
+(`pending_payment` or `confirmed`). The booking keeps `seat_labels` (text[]) for the ticket and history.
+
+**Booking.** The request is `{"seats": ["C5", "C6"]}` (1–10 distinct labels; tickets = number of seats)
+or `{"tickets": n}` (the server picks the lowest free labels). Inside the booking savepoint, in this order:
+the v1 seat-count `UPDATE` (locks the event row), insert the booking (idempotency and one-hold rules
+fire here), insert the seat rows. A taken seat raises 409 `SEAT_TAKEN` with `details.taken`; the savepoint
+rolls the count back. A label outside the grid, or listed twice, is 422 `INVALID_SEAT`.
+
+**Release.** Cancel, `expire_hold` and the sweeper delete the booking's seat rows in the same statement
+or transaction that returns the count, so a seat is freed exactly once. A late payment never re-claims
+seats (it is refunded, as before).
+
+**Layout.** `GET /api/events/{id}/seats` → `{"scheme", "rows", "columns", "aisles", "seats":
+[{"label", "row", "col", "taken"}], "picks": "customer" | "server"}`. Holds count as taken. Deleted
+listings and suspended vendors' listings are 404. Never says who holds a seat.
+
+## v2.2: movies grouped by title
+
+`GET /api/movies?q=&limit=&offset=` → one item per title (`lower(name)`) with upcoming shows:
+`{"title", "next_show", "from_price", "shows", "cinemas"}`, paginated over titles. Started, deleted and
+suspended-vendor shows are left out. Search gains `movie=` (exact title, case-insensitive), used with
+`date=` for a movie page. No posters (no poster data exists).
+
+## v2.2: error pop-ups
+
+- The API client raises a window event for **403, 5xx and network errors** unless the request asked to
+  handle its own errors. One dialog shows the big status code, a title, one plain sentence, the
+  `request_id`, and one action: 403 "Forbidden — your account doesn't have access to this" (Go home),
+  500 "Something went wrong — check My bookings before trying again" (Try again), network "You're
+  offline" (Try again).
+- **401** isn't a pop-up: the client already logs out and sends you to login, which brings you back.
+- **409 and 422** stay inline where they happen (a taken seat needs "pick other seats", not a dialog).
+- Guarded pages (admin, vendor) show a full-page **403 · Forbidden** instead of a silent redirect, and
+  unknown URLs show a full-page **404 · Not found**.
+- Dialogs use `role="alertdialog"`, move focus to the action, close on Esc and return focus.
+
+## v2.2: category-first experience
+
+Categories never mix. Each has its own section, theme and flow; shared components only change through
+CSS variables set by `data-category` on the section.
+
+- **Shell:** header with Movies, Trains, Buses, Flights and My bookings (account menu for Sell, Vendor,
+  Admin, Log out). On phones, those five move to a bottom tab bar. Home is four big tiles and nothing else.
+- **Movies** (dark cinema theme, saffron-glow accent): now-showing grid → movie page (title, date strip,
+  cinemas with showtime chips that say "Filling fast" / "Sold out" in words) → "How many seats?" →
+  seat map ("Screen this way") → review with total and "Seats held till …" → pay → ticket.
+- **Trains** (paper, saffron-dark accent, timetable feel: train number, station names, departure —
+  duration — arrival), **Buses** (paper, mint accent, operator big; bus seat map), **Flights**
+  (white, indigo accent, airport names huge with a duration line): big search card (From ⇄ To, date)
+  → journey rows → seats (bus: map; train and flight: how many, seats assigned) → review → pay → ticket.
+- Filters beyond From/To/date sit behind one **Filters** button.
+- The booking ends on a full-page ticket (movie ticket, train ticket, bus ticket, boarding pass) showing
+  the seats; My bookings shows the same tickets.
+- Times and prices use tabular numerals; every status is written in words, never colour alone;
+  everything respects reduced motion.
