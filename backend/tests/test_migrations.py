@@ -94,3 +94,36 @@ def test_seats_migration_backfills_capacity_and_labels_for_live_bookings(scratch
     assert capacity == 11
     assert seats == ["A1", "A2", "A3"]
     assert cancelled is None
+
+
+def test_canonical_email_migration_keeps_the_oldest_account_per_inbox(scratch_db) -> None:
+    """Accounts that already share a Gmail inbox keep working; only the oldest gets the
+    canonical form, so the new unique constraint can be added."""
+    cfg, url = scratch_db
+    command.upgrade(cfg, "0016")
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        for email, minutes_ago in [
+            ("asha@gmail.com", 10),
+            ("A.Sha+x@googlemail.com", 5),
+            ("Ravi@Example.com", 1),
+        ]:
+            conn.execute(
+                text(
+                    "INSERT INTO users (id, name, email, password_hash, role, created_at) "
+                    "VALUES (gen_random_uuid(), 'X', :e, 'x', 'user', "
+                    "now() - make_interval(mins => :m))"
+                ),
+                {"e": email, "m": minutes_ago},
+            )
+
+    command.upgrade(cfg, "head")
+
+    with engine.begin() as conn:
+        rows = dict(conn.execute(text("SELECT email, email_canonical FROM users")).all())
+    engine.dispose()
+    assert rows == {
+        "asha@gmail.com": "asha@gmail.com",
+        "A.Sha+x@googlemail.com": None,
+        "Ravi@Example.com": "ravi@example.com",
+    }
