@@ -1,6 +1,7 @@
 """Turns every error into the standard envelope and tags each request with an id."""
 
 import logging
+import re
 import uuid
 from typing import Any
 
@@ -14,6 +15,7 @@ from app.core.errors import AppError
 logger = logging.getLogger("sanchara")
 
 REQUEST_ID_HEADER = "X-Request-ID"
+_SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 _HTTP_CODES = {
     401: "UNAUTHENTICATED",
@@ -41,8 +43,15 @@ def error_response(
                 "request_id": request_id,
             }
         },
-        headers={REQUEST_ID_HEADER: request_id},
+        headers=_headers(request_id, status, details),
     )
+
+
+def _headers(request_id: str, status: int, details: Any) -> dict[str, str]:
+    headers = {REQUEST_ID_HEADER: request_id}
+    if status == 429 and isinstance(details, dict) and "retry_after" in details:
+        headers["Retry-After"] = str(details["retry_after"])
+    return headers
 
 
 def _validation_details(exc: RequestValidationError) -> list[dict[str, str]]:
@@ -58,7 +67,9 @@ def _validation_details(exc: RequestValidationError) -> list[dict[str, str]]:
 def register_error_handling(app: FastAPI) -> None:
     @app.middleware("http")
     async def assign_request_id(request: Request, call_next):
-        request.state.request_id = request.headers.get(REQUEST_ID_HEADER) or str(uuid.uuid4())
+        given = request.headers.get(REQUEST_ID_HEADER, "")
+        # Only safe ids are echoed into headers, bodies and logs; anything else gets a new one.
+        request.state.request_id = given if _SAFE_ID.fullmatch(given) else str(uuid.uuid4())
         response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = request.state.request_id
         return response

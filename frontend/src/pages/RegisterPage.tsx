@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import GoogleButton from '../components/GoogleButton'
 import { Alert, AuthCard, Button, Field } from '../components/ui'
 
 export default function RegisterPage() {
@@ -20,8 +21,12 @@ export default function RegisterPage() {
     setFieldErrors({})
     setSubmitting(true)
     try {
-      await api.request('/api/auth/register', { method: 'POST', body: form })
-      navigate('/login', { state: { registered: true } })
+      // Quiet: this page shows its own errors (including a 503 when the email couldn't be sent).
+      await api.request('/api/auth/register', { method: 'POST', body: form, quiet: true })
+      // The password rides along in memory (router state), never in the URL: verifying needs it.
+      navigate(`/verify-email?${new URLSearchParams({ email: form.email.trim() })}`, {
+        state: { password: form.password },
+      })
     } catch (err) {
       if (err instanceof ApiError && err.status === 422) setFieldErrors(err.fieldErrors())
       else setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.')
@@ -30,7 +35,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthCard title="Create your account" subtitle="It takes a minute. Then book any event.">
+    <AuthCard title="Create your account" subtitle="We'll email you a code to make sure the address is yours.">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <Alert>{error}</Alert>}
         <Field id="name" label="Name" autoComplete="name" required value={form.name}
@@ -44,6 +49,9 @@ export default function RegisterPage() {
           {submitting ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
+      <div className="mt-6">
+        <GoogleButton />
+      </div>
       <p className="mt-6 text-center text-sm text-ink-soft">
         Already have an account?{' '}
         <Link to="/login" className="font-semibold text-saffron hover:underline">

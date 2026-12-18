@@ -1,6 +1,7 @@
 # Sanchara: working rules for Claude Code
 
-Sanchara is an event ticket booking system built for the Incubyte TDD kata.
+Sanchara is a ticket booking system (movies, trains, buses, flights) built for the Incubyte TDD kata.
+`main` is frozen as the Incubyte submission (v1). All new work is v2 and lives on the `v2` branch.
 FastAPI + PostgreSQL backend in `backend/`, React + Tailwind frontend in `frontend/`.
 
 Sources of truth, in the repo:
@@ -42,14 +43,21 @@ Every ticket has a plan key (TB-n) and a Jira key (KAN-m), where m = n + 10.
 | TB-22 | KAN-32 | Booking dialog and My Bookings |
 | TB-23 | KAN-33 | Admin panel |
 | TB-24 | KAN-34 | README and submission |
+| TB-25 … TB-42 | KAN-35 … KAN-52 | v2: categories, imports, payments (see `docs/tickets.md`) |
+| TB-43 … TB-49 | KAN-53 … KAN-59 | v2.1: vendors (see `docs/tickets.md`) |
+| TB-50 … TB-66 | KAN-60 … KAN-76 | v2.2: category-first redesign, seats, error pop-ups, vendor pages, review fixes |
+| TB-67 … TB-74 | KAN-77 … KAN-84 | v2.3: real emails, sign-up codes, Google sign-in, 7-day sessions |
+| TB-75 … TB-81 | KAN-85 … KAN-91 | v2.4: booked pop-up and email, tidier My bookings, landing page |
+| TB-82 … TB-94 | KAN-92 … KAN-104 | v2.5: security hardening from the full-repository review, and fixes from its independent check |
 
 ## How to work a ticket
 
-One ticket at a time: each ticket branches from an up-to-date `main`, and its PR is merged into `main`
-with a merge commit once CI is green, before the next ticket starts.
+One ticket at a time: each ticket branches from an up-to-date base branch, and its PR is merged into that
+base with a merge commit once CI is green, before the next ticket starts. The base is `v2` for TB-25 onward;
+never open a PR into `main`.
 
 1. Read the ticket in `docs/tickets.md`. Its acceptance checklist is the list of tests to write.
-2. `git checkout main && git pull`, then create the ticket's branch with the exact name from `docs/tickets.md`.
+2. `git checkout v2 && git pull`, then create the ticket's branch with the exact name from `docs/tickets.md`.
 3. **Red:** write the failing tests only. Run them and confirm they fail for the right reason
    (an assertion or a missing route, not a syntax error). Commit: `test(TB-n): <what the tests cover>`.
 4. **Green:** write the smallest code that makes them pass. Run the whole suite. Commit: `feat(TB-n): <what now works>`.
@@ -89,6 +97,8 @@ Every commit where AI wrote or changed code carries the `Co-authored-by` trailer
   `repository.py` (all SQL), `schemas.py` (Pydantic models), `models.py` (SQLAlchemy tables).
 - Routers never touch the database directly. Services never import FastAPI.
 - Services depend on repository interfaces (Protocols), so unit tests can pass fakes.
+- No network call (Razorpay, TMDB, Duffel) while a transaction holds a row lock: commit first.
+- Tests never touch the network: outside systems sit behind Protocols with fakes and recorded fixtures.
 - Seat changes are single SQL statements (conditional `UPDATE ... RETURNING`), never read-check-write in Python.
 - Money is `Numeric(10, 2)` / `Decimal`, never float. Times are timezone-aware UTC.
 - Constraints (unique, CHECK, foreign keys) live in Alembic migrations, not only in Python.
@@ -126,7 +136,7 @@ make run       # run the API on http://localhost:8000 (docs at /docs)
 ## Don'ts
 
 - Don't add features, libraries or endpoints that aren't in the ticket or `docs/design.md`.
-- Never push to `main` directly; `main` is protected and only accepts merged PRs with green CI.
+- Never push to `main` or `v2` directly; both only take merged PRs with green CI. Never merge `v2` into `main`.
 - Don't edit migrations that are already on `main`; add a new one.
 - Don't commit `.env` or secrets.
 - Don't summarise or edit anything in `prompts/`; those are raw AI chat exports.

@@ -14,13 +14,14 @@ dependencies = [
     "bcrypt>=4.2",
     "pyjwt>=2.10",
     "email-validator>=2.2",
+    "httpx>=0.28",
+    "google-auth[requests]>=2.36",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
-    "httpx>=0.28",
     "ruff>=0.8",
 ]
 

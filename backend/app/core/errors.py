@@ -20,6 +20,11 @@ class DomainValidationError(AppError):
     code = "VALIDATION_ERROR"
 
 
+class BadRequestError(AppError):
+    status_code = 400
+    code = "BAD_REQUEST"
+
+
 class UnauthenticatedError(AppError):
     status_code = 401
     code = "UNAUTHENTICATED"
@@ -43,3 +48,13 @@ class NotFoundError(AppError):
 class ConflictError(AppError):
     status_code = 409
     code = "CONFLICT"
+
+
+class ServiceUnavailableError(AppError):
+    status_code = 503
+    code = "SERVICE_UNAVAILABLE"
+
+
+class TooManyRequestsError(AppError):
+    status_code = 429
+    code = "TOO_MANY_REQUESTS"

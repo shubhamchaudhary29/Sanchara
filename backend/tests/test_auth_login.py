@@ -11,7 +11,16 @@ USER = {"name": "Asha", "email": "asha@example.com", "password": "secret123"}
 
 
 def register(client: TestClient) -> dict:
-    return client.post("/api/auth/register", json=USER).json()
+    """A verified account, created directly: sign-up now needs an emailed code."""
+    from app.auth.repository import UserRepository
+    from app.core.db import get_db
+    from app.core.security import hash_password
+
+    db = client.app.dependency_overrides[get_db]()
+    user = UserRepository(db).create(
+        name=USER["name"], email=USER["email"], password_hash=hash_password(USER["password"])
+    )
+    return {"id": str(user.id)}
 
 
 def test_valid_login_returns_a_signed_token_for_that_user(client: TestClient) -> None:
@@ -27,8 +36,8 @@ def test_valid_login_returns_a_signed_token_for_that_user(client: TestClient) ->
     claims = jwt.decode(body["access_token"], get_settings().jwt_secret, algorithms=["HS256"])
     assert claims["sub"] == user["id"]
     assert claims["role"] == "user"
-    minutes_left = (claims["exp"] - time.time()) / 60
-    assert 55 < minutes_left <= 60
+    days_left = (claims["exp"] - time.time()) / 86400
+    assert 6.99 < days_left <= 7  # you stay logged in for a week
 
 
 def test_wrong_password_returns_401(client: TestClient) -> None:

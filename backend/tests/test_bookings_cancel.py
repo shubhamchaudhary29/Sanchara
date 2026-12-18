@@ -56,7 +56,7 @@ def test_another_user_cannot_cancel_my_booking(
 
     response = cancel(client, theirs, booking_id)
 
-    assert response.status_code == 403
+    assert response.status_code == 404  # same as a booking that doesn't exist
     db_session.refresh(event)
     assert event.seats_available == 8
 
@@ -112,10 +112,11 @@ def test_two_parallel_cancels_return_the_seats_only_once(engine, committed_db) -
             code="CANCEL-1",
             name="Show",
             venue="Hall",
-            category="concert",
+            category="movie",
             starts_at=datetime.now(UTC) + timedelta(days=1),
             ticket_price=Decimal("100.00"),
             seats_available=6,
+            seat_capacity=10,  # 4 of them are already booked below
         )
         s.add_all([user, event])
         s.flush()
