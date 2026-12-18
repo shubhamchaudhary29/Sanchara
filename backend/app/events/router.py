@@ -17,10 +17,13 @@ from app.events.schemas import (
     EventOut,
     EventPage,
     EventUpdate,
+    MovieOut,
+    MoviePage,
 )
 from app.events.service import EventService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
+movies_router = APIRouter(prefix="/api", tags=["events"])
 
 
 def _service(db: DbSession) -> EventService:
@@ -58,6 +61,10 @@ def search_events(
     q: Annotated[str | None, Query(max_length=100, description="Part of the name")] = None,
     venue: Annotated[str | None, Query(max_length=100)] = None,
     category: Category | None = None,
+    origin: Annotated[str | None, Query(max_length=100, description="Part of the origin")] = None,
+    destination: Annotated[str | None, Query(max_length=100)] = None,
+    on_date: Annotated[date | None, Query(alias="date", description="One IST day")] = None,
+    movie: Annotated[str | None, Query(max_length=200, description="Exact title")] = None,
     date_from: Annotated[date | None, Query(alias="from", description="IST date")] = None,
     date_to: Annotated[date | None, Query(alias="to", description="IST date, inclusive")] = None,
     min_price: Annotated[Decimal | None, Query(ge=0)] = None,
@@ -69,6 +76,10 @@ def search_events(
         q=q,
         venue=venue,
         category=category,
+        origin=origin,
+        destination=destination,
+        on_date=on_date,
+        movie=movie,
         date_from=date_from,
         date_to=date_to,
         min_price=min_price,
@@ -92,3 +103,17 @@ def add_seats(event_id: uuid.UUID, body: AddSeatsRequest, db: DbSession, _: Admi
 def delete_event(event_id: uuid.UUID, db: DbSession, _: AdminUser) -> Response:
     _service(db).delete(event_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@movies_router.get("/movies", response_model=MoviePage)
+def list_movies(
+    db: DbSession,
+    _: CurrentUser,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    limit: Annotated[int, Query(ge=1)] = 24,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> MoviePage:
+    items, total, applied = _service(db).movies(q=q, limit=limit, offset=offset)
+    return MoviePage(
+        items=[MovieOut(**m) for m in items], total=total, limit=applied, offset=offset
+    )

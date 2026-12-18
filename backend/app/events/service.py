@@ -3,10 +3,11 @@
 import uuid
 from collections.abc import Callable
 from datetime import datetime
+from types import SimpleNamespace
 
 from app.core.errors import ConflictError, DomainValidationError, NotFoundError
 from app.core.paging import cap_page_size, utc_now
-from app.events.models import Event
+from app.events.models import TRANSPORT, Event
 from app.events.repository import EventStore
 from app.events.schemas import EventCreate, EventFilters, EventUpdate
 
@@ -38,9 +39,29 @@ class EventService:
         if problems:
             raise DomainValidationError("The search filters are invalid.", details=problems)
 
-    def create(self, data: EventCreate) -> Event:
+    @staticmethod
+    def _require_valid_route(event: Event | SimpleNamespace) -> None:
+        """Train, bus and flight need a route that arrives after it departs; movies have none."""
+        route = (event.origin, event.destination, event.arrives_at)
+        problems = []
+        if event.category in TRANSPORT:
+            for field, value in zip(("origin", "destination", "arrives_at"), route, strict=True):
+                if value is None:
+                    message = f"Required for a {event.category}."
+                    problems.append({"field": field, "message": message})
+            if event.arrives_at is not None and event.arrives_at <= event.starts_at:
+                problems.append({"field": "arrives_at", "message": "Must be after starts_at."})
+        else:
+            for field, value in zip(("origin", "destination", "arrives_at"), route, strict=True):
+                if value is not None:
+                    problems.append({"field": field, "message": "A movie has no route."})
+        if problems:
+            raise DomainValidationError("The route doesn't match the category.", details=problems)
+
+    def create(self, data: EventCreate, *, vendor_id: uuid.UUID | None = None) -> Event:
         self._require_future(data.starts_at)
-        event = Event(**data.model_dump())
+        event = Event(**data.model_dump(), vendor_id=vendor_id)
+        self._require_valid_route(event)
         event.code = event.code.strip()
         return self.events.add(event)
 
@@ -50,19 +71,34 @@ class EventService:
         events, total = self.events.list_upcoming(now=self.now(), limit=limit, offset=offset)
         return events, total, limit
 
-    def get(self, event_id: uuid.UUID) -> Event:
-        event = self.events.get_active(event_id)
+    def movies(self, *, q: str | None, limit: int, offset: int) -> tuple[list[dict], int, int]:
+        limit = cap_page_size(limit)
+        items, total = self.events.movies(now=self.now(), q=q, limit=limit, offset=offset)
+        return items, total, limit
+
+    def get(self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None) -> Event:
+        event = self.events.get_active(event_id, vendor_id=vendor_id)
         if event is None:
             raise NotFoundError("Event not found.")
         return event
 
-    def update(self, event_id: uuid.UUID, data: EventUpdate) -> Event:
-        event = self.get(event_id)
+    def update(
+        self, event_id: uuid.UUID, data: EventUpdate, *, vendor_id: uuid.UUID | None = None
+    ) -> Event:
+        event = self.get(event_id, vendor_id=vendor_id)
         changes = data.model_dump(exclude_unset=True, exclude_none=True)
+        # Route fields may be cleared with an explicit null (a trip turned into a movie).
+        for field in ("origin", "destination", "arrives_at", "operator"):
+            if field in data.model_fields_set and getattr(data, field) is None:
+                changes[field] = None
         if "starts_at" in changes:
             self._require_future(changes["starts_at"])
         if "code" in changes:
             changes["code"] = changes["code"].strip()
+        # Check the combined result before touching the tracked row.
+        fields = ("category", "starts_at", "origin", "destination", "arrives_at")
+        merged = SimpleNamespace(**{f: changes.get(f, getattr(event, f)) for f in fields})
+        self._require_valid_route(merged)
         for field, value in changes.items():
             setattr(event, field, value)
         return self.events.save(event)
@@ -77,16 +113,19 @@ class EventService:
         )
         return events, total, limit
 
-    def add_seats(self, event_id: uuid.UUID, seats: int) -> Event:
-        if not self.events.add_seats(event_id, seats):
+    def add_seats(
+        self, event_id: uuid.UUID, seats: int, *, vendor_id: uuid.UUID | None = None
+    ) -> Event:
+        if not self.events.add_seats(event_id, seats, vendor_id=vendor_id):
             raise NotFoundError("Event not found.")
-        return self.get(event_id)
+        return self.get(event_id, vendor_id=vendor_id)
 
-    def delete(self, event_id: uuid.UUID) -> None:
+    def delete(self, event_id: uuid.UUID, *, vendor_id: uuid.UUID | None = None) -> None:
         """Soft delete, so booking history keeps pointing at a real event."""
-        self.get(event_id)
-        if not self.events.soft_delete_if_unbooked(event_id, now=self.now()):
+        self.get(event_id, vendor_id=vendor_id)
+        if not self.events.soft_delete_if_unbooked(event_id, now=self.now(), vendor_id=vendor_id):
             raise ConflictError(
-                "This event still has confirmed bookings. Cancel them before deleting it.",
+                "This event still has confirmed or unpaid bookings. "
+                "Cancel them, or let unpaid ones expire, before deleting it.",
                 code="EVENT_HAS_BOOKINGS",
             )

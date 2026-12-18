@@ -26,3 +26,58 @@
     @apply font-display tracking-tight;
   }
 }
+
+/* Each section sets its own palette; shared components read these variables. */
+.section-theme {
+  --accent: var(--color-saffron-dark);
+  --on-accent: var(--color-paper);
+  --hero-bg: var(--color-ink);
+  --hero-ink: var(--color-paper);
+  background: var(--section-bg, transparent);
+  color: var(--section-ink, inherit);
+  /* Paint the section's colour edge to edge, not just inside the content column. */
+  box-shadow: 0 0 0 100vmax var(--section-bg, transparent);
+  clip-path: inset(0 -100vmax);
+}
+.section-hero {
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+}
+[data-category="movie"] {
+  --section-bg: var(--color-ink);
+  --section-ink: var(--color-paper);
+  --hero-bg: #241f3d;
+  --accent: #f0a45c; /* "saffron glow": 8.7:1 on ink */
+  --on-accent: var(--color-ink);
+}
+[data-category="train"] {
+  --hero-bg: var(--color-saffron-dark);
+  --accent: var(--color-saffron-dark);
+}
+[data-category="bus"] {
+  --hero-bg: var(--color-mint);
+  --accent: var(--color-mint);
+  --section-bg: #eef6f1;
+}
+[data-category="flight"] {
+  --hero-bg: var(--color-indigo);
+  --accent: var(--color-indigo);
+  --section-bg: #ffffff;
+}
+
+/* The booked pop-up's check mark pops in, unless the viewer prefers less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .booked-check {
+    animation: booked-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  }
+}
+@keyframes booked-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

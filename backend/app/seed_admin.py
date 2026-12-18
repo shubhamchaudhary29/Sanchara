@@ -11,6 +11,20 @@ from app.auth.models import User
 from app.auth.repository import UserRepository
 from app.core.security import hash_password
 
+MIN_ADMIN_PASSWORD = 12
+EXAMPLE_PASSWORDS = {"change-me-admin"}
+
+
+def check_admin_password(password: str) -> None:
+    """Refuse an admin password that's short or copied from .env.example."""
+    if len(password.encode()) > 72:
+        raise SystemExit("ADMIN_PASSWORD must be at most 72 bytes (bcrypt's limit).")
+    if len(password) < MIN_ADMIN_PASSWORD or password in EXAMPLE_PASSWORDS:
+        raise SystemExit(
+            f"ADMIN_PASSWORD must be at least {MIN_ADMIN_PASSWORD} characters and not the "
+            "example value."
+        )
+
 
 def seed_admin(session: Session, *, email: str, password: str, name: str = "Admin") -> User:
     repo = UserRepository(session)
@@ -27,6 +41,7 @@ def main() -> None:
 
     email = os.environ["ADMIN_EMAIL"]
     password = os.environ["ADMIN_PASSWORD"]
+    check_admin_password(password)
     name = os.environ.get("ADMIN_NAME", "Admin")
     with sessionmaker(bind=get_engine())() as session:
         admin = seed_admin(session, email=email, password=password, name=name)

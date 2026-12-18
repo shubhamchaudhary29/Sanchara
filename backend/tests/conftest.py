@@ -13,7 +13,7 @@ TEST_DATABASE_URL = os.environ.setdefault(
     "postgresql+psycopg://postgres:postgres@localhost:5432/sanchara_test",
 )
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
-os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production")
+os.environ.setdefault("JWT_SECRET", "test-secret-not-for-production-32chars+")
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -76,11 +76,19 @@ def committed_db(engine: Engine) -> Iterator[sessionmaker[Session]]:
             conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
 
 
+def _no_ticket_emails(app) -> None:
+    """Ticket emails have their own tests; elsewhere the background task does nothing."""
+    from app.bookings.confirmation import get_confirmation_sender
+
+    app.dependency_overrides[get_confirmation_sender] = lambda: lambda booking_id: None
+
+
 @pytest.fixture
 def client(db_session: Session) -> Iterator[TestClient]:
     """An API client whose requests share the test's rolled-back session."""
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db_session
+    _no_ticket_emails(app)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -116,6 +124,29 @@ def user_headers(make_user) -> dict[str, str]:
     return make_user("user")[1]
 
 
+TRANSPORT = ("train", "bus", "flight")
+
+
+def route_payload(category: str = "train", **overrides) -> dict:
+    """A valid create body for a train, bus or flight: departure in a week, five hours long."""
+    from datetime import UTC, datetime, timedelta
+
+    departs = datetime.now(UTC) + timedelta(days=7)
+    body = event_payload(
+        code=f"{category.upper()}-12951",
+        name="Mumbai Rajdhani",
+        venue="New Delhi (NDLS)",
+        category=category,
+        starts_at=departs.isoformat(),
+        origin="New Delhi",
+        destination="Mumbai Central",
+        arrives_at=(departs + timedelta(hours=16)).isoformat(),
+        operator="Indian Railways",
+    )
+    body.update(overrides)
+    return body
+
+
 def event_payload(**overrides) -> dict:
     """A valid create-event body, one week from now."""
     from datetime import UTC, datetime, timedelta
@@ -124,7 +155,7 @@ def event_payload(**overrides) -> dict:
         "code": "CP-DEL-2026",
         "name": "Coldplay Live",
         "venue": "JLN Stadium, Delhi",
-        "category": "concert",
+        "category": "movie",
         "starts_at": (datetime.now(UTC) + timedelta(days=7)).isoformat(),
         "ticket_price": "2500.00",
         "seats_available": 500,
@@ -147,15 +178,64 @@ def make_event(db_session: Session):
             "code": f"EV-{uuid.uuid4().hex[:8]}",
             "name": "Test Event",
             "venue": "Test Hall",
-            "category": "concert",
+            "category": "movie",
             "starts_at": datetime.now(UTC) + timedelta(days=days),
             "ticket_price": Decimal("500.00"),
             "seats_available": seats,
         }
         values.update(fields)
+        if values["category"] in TRANSPORT and "origin" not in fields:
+            # Transport rows need a route; give them a plausible one unless the test sets its own.
+            values["origin"] = "New Delhi"
+            values["destination"] = "Jaipur"
+            values["arrives_at"] = values["starts_at"] + timedelta(hours=5)
         event = Event(**values)
         db_session.add(event)
         db_session.flush()
         return event
+
+    return _make
+
+
+@pytest.fixture
+def gateway():
+    """An in-memory Razorpay."""
+    from tests.payments.fake_gateway import FakeGateway
+
+    return FakeGateway()
+
+
+@pytest.fixture
+def pay_client(db_session: Session, gateway) -> Iterator[TestClient]:
+    """An API client with payments on, talking to the fake gateway."""
+    from app.payments.dependencies import get_gateway
+
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_gateway] = lambda: gateway
+    _no_ticket_emails(app)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def make_vendor(db_session: Session, make_user):
+    """make_vendor(status="verified", categories=["bus"]) -> (vendor, auth headers)."""
+
+    def _make(status: str = "verified", categories: list[str] | None = None, name="Shree Travels"):
+        user, headers = make_user()
+        from app.vendors.models import Vendor
+
+        vendor = Vendor(
+            user_id=user.id,
+            business_name=name,
+            contact_phone="9810012345",
+            categories=categories or ["bus", "train"],
+            status=status,
+            status_reason="Earlier reason" if status in ("rejected", "suspended") else None,
+        )
+        db_session.add(vendor)
+        db_session.flush()
+        return vendor, headers
 
     return _make

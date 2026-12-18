@@ -1,5 +1,168 @@
 # Test report
 
+## v2.5 (branch `v2`, after TB-94)
+
+Generated from real runs on 13 Dec 2026.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 436 | all passing | 96% of app code (2,647 statements, 94 missed) |
+| Frontend (Vitest + React Testing Library) | 109 in 21 files | all passing | |
+
+**Live check** against a running API (console email):
+
+| Check | Result |
+| --- | --- |
+| `/api/health` | carries `nosniff`, `DENY` and `no-referrer` |
+| Sign up with a 120-byte password | 422 on `password` |
+| Admin creates a listing named `Bad\nName` | 422 |
+| `logout-all` | 204, then the old token gets 401 |
+| 11 wrong logins for one email from one IP | ten 401s, then 429 |
+| `/docs` with `EXPOSE_DOCS` on | 200 |
+
+
+## v2.4 (branch `v2`, after TB-81)
+
+Generated from real runs on 13 Dec 2026.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 375 | all passing | 96% of app code (2,455 statements, 98 missed) |
+| Frontend (Vitest + React Testing Library) | 106 in 20 files | all passing | |
+
+**Live run** (API on a fresh Postgres, emails printed to the console, Chrome driven by Playwright):
+
+- the landing page shows for visitors
+- `/flights` while logged out goes to login, then back to `/flights`
+- booking a flight shows the booked pop-up
+- My bookings renders its tabs and rows, View ticket opens the full ticket, and it fits a 390px phone
+- no console errors
+
+The run found one bug. The ticket email was never sent, because the background task ran before the request committed. `test_confirmation_after_commit.py` reproduces it with real commits. After the fix, a live booking was mailed.
+
+One full-suite run showed a single failure that didn't reproduce in the next four runs. I'm noting it here rather than hiding it.
+
+
+## v2.3 (branch `v2`, after TB-74)
+
+Generated from real runs on 13 Dec 2026.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 363 | all passing | 97% of app code (2,321 statements, 79 missed) |
+| Frontend (Vitest + React Testing Library) | 93 in 19 files | all passing | |
+
+What v2.3 added:
+
+- sign-up with an emailed code (`tests/test_auth_signup.py`), including the parallel-guessing test
+- the email sender and its daily cap, including 20 parallel sends (`tests/email/`)
+- Google sign-in and linking rules (`tests/test_auth_google.py`)
+- the 7-day token
+- on the frontend: the verify-email page and the Google button
+
+A live check against a running API (console email) also passed:
+
+- register returns 202, and the code shows up in the API log
+- login before verifying returns 401
+- an immediate resend returns 429 with `retry_after` 59
+- the right code returns 200, after which login returns 200
+- `/api/auth/google` without a client id returns 503
+- the browser flow from Register to Check your email to home, with no console errors
+
+
+## v2.2 (branch `v2`, after TB-65)
+
+Generated from real runs on 13 Dec 2026. CI runs the same suites on every pull request into `v2`.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 337 | all passing | 97% of app code (2,016 statements, 63 missed; CI floor: 90%) |
+| Frontend (Vitest + React Testing Library) | 80 in 17 files | all passing | pages, flows and the API client |
+
+What v2.1 and v2.2 added: vendor applications, review moves, ownership and suspension (the backend tests behind them); seat layouts, booking chosen seats, a taken seat returning 409 `SEAT_TAKEN`, and seats being released on cancel, expiry and sweep; and on the frontend the category sections, the movie flow, the seat map, journey search, tickets, error pop-ups and the vendor and admin screens.
+
+
+## v2 (branch `v2`)
+
+Generated from real runs on 12 Dec 2026. CI runs the same suites on every pull request into `v2`.
+
+| Suite | Tests | Result | Coverage |
+| --- | --- | --- | --- |
+| Backend (pytest on PostgreSQL 16) | 234 | all passing | 97% of app code (CI floor: 90%) |
+| Frontend (Vitest + React Testing Library) | 53 | all passing | component and client behaviour |
+
+New concurrency tests in v2, all with real commits and overlapping transactions:
+
+- `test_two_sweepers_at_once_release_every_seat_exactly_once`: two sweepers race over 30 expired holds in small batches; every seat comes back exactly once.
+- `test_a_payment_racing_the_sweeper_has_exactly_one_outcome`: a payment and the sweeper hit the same just-expired hold at once, 15 times. Either the booking is confirmed (seats stay taken, no refund) or it is expired with its seats back and a refund queued. A probe run of 30 saw both sides win (18 confirmed, 12 expired and refunded).
+- `test_the_hold_is_committed_before_razorpay_is_called`: while the order call runs, a second connection already sees the committed hold.
+
+A live run against Postgres with Razorpay unreachable from the workspace showed the failure path end to end: booking answered `503 PAYMENT_UNAVAILABLE`, the booking was marked expired and the seats went back on sale (45 before, 45 after).
+
+### Backend coverage (v2)
+
+```
+Name                           Stmts   Miss  Cover   Missing
+------------------------------------------------------------
+app/__init__.py                    0      0   100%
+app/auth/__init__.py               0      0   100%
+app/auth/dependencies.py          28      2    93%   27-28
+app/auth/models.py                15      0   100%
+app/auth/repository.py            24      0   100%
+app/auth/router.py                14      0   100%
+app/auth/schemas.py               21      0   100%
+app/auth/service.py               17      0   100%
+app/bookings/__init__.py           0      0   100%
+app/bookings/models.py            26      0   100%
+app/bookings/repository.py        58      4    93%   59-61, 143
+app/bookings/router.py            51      0   100%
+app/bookings/schemas.py           50      0   100%
+app/bookings/service.py           73      2    97%   74-75
+app/core/__init__.py               0      0   100%
+app/core/config.py                23      0   100%
+app/core/db.py                    23      8    65%   33-41
+app/core/errors.py                34      0   100%
+app/core/handlers.py              43      0   100%
+app/core/security.py               8      2    75%   13-14
+app/core/tokens.py                19      0   100%
+app/events/__init__.py             0      0   100%
+app/events/models.py              30      0   100%
+app/events/repository.py          86      0   100%
+app/events/router.py              37      0   100%
+app/events/schemas.py             77      0   100%
+app/events/service.py             84      0   100%
+app/health/__init__.py             0      0   100%
+app/health/router.py              13      0   100%
+app/imports/__init__.py            0      0   100%
+app/imports/__main__.py           31      6    81%   39, 46-49, 53
+app/imports/bus_sample.py         25      0   100%
+app/imports/duffel.py             55      0   100%
+app/imports/repository.py         18      0   100%
+app/imports/service.py            45      1    98%   33
+app/imports/sources.py            25      0   100%
+app/imports/tmdb.py               42      0   100%
+app/imports/trains_csv.py         74      1    99%   68
+app/main.py                       20      0   100%
+app/payments/__init__.py           0      0   100%
+app/payments/checkout.py          47      1    98%   88
+app/payments/dependencies.py      15      4    73%   13, 20-25
+app/payments/gateway.py           15      0   100%
+app/payments/models.py            26      0   100%
+app/payments/money.py              6      0   100%
+app/payments/razorpay.py          34      3    91%   27-28, 54
+app/payments/refunds.py           42      0   100%
+app/payments/repository.py        51      0   100%
+app/payments/router.py            24      1    96%   34
+app/payments/service.py           31      1    97%   39
+app/payments/signatures.py         5      0   100%
+app/payments/sweep.py             54      6    89%   36, 50-51, 84-85, 89
+app/seed_admin.py                 23     10    57%   24-34, 38
+------------------------------------------------------------
+TOTAL                           1562     52    97%
+```
+
+## v1 (tag `v1-submission`)
+
 Generated from real runs on 11 Dec 2026. CI runs the same suites on every pull request.
 
 | Suite | Tests | Result | Coverage |

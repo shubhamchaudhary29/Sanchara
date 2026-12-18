@@ -48,7 +48,7 @@ describe('AdminPage', () => {
 
     await user.click(await screen.findByRole('button', { name: /new event/i }))
     await fillForm(user, {
-      Code: 'SB-GOA-27', Name: 'Sunburn', Venue: 'Vagator, Goa', Category: 'concert',
+      Code: 'SB-GOA-27', Name: 'Sunburn', Venue: 'Vagator, Goa', Category: 'movie',
       Starts: future, 'Ticket price': '3499', Seats: '800',
     })
     await user.click(screen.getByRole('button', { name: /create event/i }))
@@ -57,12 +57,66 @@ describe('AdminPage', () => {
     expect(calls[0].method).toBe('POST')
     expect(calls[0].path).toBe('/api/events')
     expect(calls[0].body).toMatchObject({
-      code: 'SB-GOA-27', name: 'Sunburn', venue: 'Vagator, Goa', category: 'concert',
+      code: 'SB-GOA-27', name: 'Sunburn', venue: 'Vagator, Goa', category: 'movie',
       ticket_price: '3499', seats_available: 800,
     })
     expect(new Date((calls[0].body as { starts_at: string }).starts_at).getTime()).toBe(
       new Date(future).getTime(),
     )
+  })
+
+  it('shows route fields only for trains, buses and flights', async () => {
+    fakeBackend([], () => ({ status: 201, body: {} }))
+    const user = userEvent.setup()
+    renderAt('/admin', routes)
+
+    await user.click(await screen.findByRole('button', { name: /new event/i }))
+    expect(screen.queryByLabelText(/^from/i)).not.toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText(/^category/i), 'flight')
+
+    expect(screen.getByLabelText(/^from/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^to/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^arrives/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^operator/i)).toBeInTheDocument()
+  })
+
+  it('creates a train with its route', async () => {
+    const calls = fakeBackend([], () => ({ status: 201, body: makeEvent() }))
+    const user = userEvent.setup()
+    renderAt('/admin', routes)
+
+    await user.click(await screen.findByRole('button', { name: /new event/i }))
+    await fillForm(user, {
+      Code: 'TRN-12951', Name: 'Mumbai Rajdhani', Venue: 'New Delhi (NDLS)', Category: 'train',
+      Starts: future, From: 'New Delhi', To: 'Mumbai Central', Arrives: '2027-03-02T08:30',
+      Operator: 'Indian Railways', 'Ticket price': '3200', Seats: '400',
+    })
+    await user.click(screen.getByRole('button', { name: /create event/i }))
+
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(calls[0].body).toMatchObject({
+      category: 'train', origin: 'New Delhi', destination: 'Mumbai Central', operator: 'Indian Railways',
+    })
+    expect(new Date((calls[0].body as { arrives_at: string }).arrives_at).getTime()).toBe(
+      new Date('2027-03-02T08:30').getTime(),
+    )
+  })
+
+  it('needs an arrival after departure for a route', async () => {
+    const calls = fakeBackend([], () => ({ status: 201, body: {} }))
+    const user = userEvent.setup()
+    renderAt('/admin', routes)
+
+    await user.click(await screen.findByRole('button', { name: /new event/i }))
+    await fillForm(user, {
+      Code: 'BUS-1', Name: 'Volvo', Venue: 'ISBT', Category: 'bus', Starts: future,
+      From: 'Delhi', To: 'Jaipur', Arrives: '2027-03-01T10:00', 'Ticket price': '899', Seats: '40',
+    })
+    await user.click(screen.getByRole('button', { name: /create event/i }))
+
+    expect(await screen.findByText(/must be after departure/i)).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
   })
 
   it('checks the form before calling the server', async () => {
@@ -90,7 +144,7 @@ describe('AdminPage', () => {
 
     await user.click(await screen.findByRole('button', { name: /new event/i }))
     await fillForm(user, {
-      Code: 'DUP', Name: 'Show', Venue: 'Hall', Category: 'theatre',
+      Code: 'DUP', Name: 'Show', Venue: 'Hall', Category: 'movie',
       Starts: future, 'Ticket price': '100', Seats: '10',
     })
     await user.click(screen.getByRole('button', { name: /create event/i }))
