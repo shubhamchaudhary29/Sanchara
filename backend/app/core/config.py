@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_SECRET_LENGTH = 32
@@ -13,7 +13,10 @@ EXAMPLE_SECRETS = {"change-me-to-a-long-random-string"}
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/sanchara"
+    database_url: str = Field(
+        default="postgresql+psycopg://postgres:postgres@localhost:5432/sanchara",
+        validation_alias=AliasChoices("DATABASE_URL", "POSTGRES_URL"),
+    )
     jwt_secret: str = Field(alias="JWT_SECRET")
 
     @field_validator("jwt_secret")
@@ -54,6 +57,15 @@ class Settings(BaseSettings):
     email_code_share: int = 300
     # Google sign-in: the OAuth client id from Google Cloud. Unset turns Google sign-in off.
     google_client_id: str | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg3(cls, url: str) -> str:
+        # Hosted Postgres (Neon, Vercel) hands out postgres:// URLs; SQLAlchemy needs the driver.
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix) :]
+        return url
 
     @property
     def cors_origin_list(self) -> list[str]:

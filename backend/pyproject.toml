@@ -57,3 +57,7 @@ omit = ["app/seed_demo.py"]
 # CI fails if coverage drops below this.
 fail_under = 90
 show_missing = true
+
+[tool.vercel.scripts]
+# Deploying on Vercel: migrate the database and seed demo data before the API goes live.
+build = "python vercel_build.py"
