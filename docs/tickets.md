@@ -1046,3 +1046,15 @@ Re-planned on 13 Dec after the owner's feedback; TB-50 to TB-55 were re-scoped b
 - [ ] Test: EXPOSE_DOCS defaults to off
 - [ ] Test: seed_admin refuses an ADMIN_PASSWORD over 72 bytes cleanly
 
+
+## TB-95 · KAN-106 · Release v2 to main and deploy it on Vercel
+
+- Branch: `chore/release-v2-google-signin`
+- PR base: `main`
+- Category: DevOps · Priority: Must · v2 release
+
+- [ ] `main` contains v2; the Incubyte submission stays at `4a5f716` (tag `v1-submission`)
+- [ ] Opening `/login` (or any route) directly loads the app, not a Vercel 404
+- [ ] "Continue with Google" shows on the live login page and signs a user in
+- [ ] The API reads hosted Postgres URLs and runs migrations at build time
+- [ ] Backend, frontend and pr-rules checks are green
